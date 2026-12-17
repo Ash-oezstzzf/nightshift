@@ -1,1 +1,9 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Global stylesheet: the only place CSS lives. Components have no `styles`/`styleUrl` and templates no
+ * `style="..."` attributes, so the strict Content-Security-Policy (style-src 'self') holds.
+ * Add component styles as styles/components/<name>.css and import them below.
+ */
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+@import './styles/tokens.css';
+@import './styles/base.css';

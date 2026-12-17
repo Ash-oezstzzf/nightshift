@@ -4,7 +4,10 @@ Nightshift is an AI on-call agent for a **simulated** online shop. When an alert
 with read-only tools served over MCP, cites evidence, proposes one allow-listed fix that a person
 approves or rejects, checks the shop recovered, and writes a postmortem. Everything runs locally with
 free, open-source parts: Python 3.14, FastAPI, the official MCP Python SDK (v2), Ollama with
-`qwen3:4b`, and Angular 22. It is a personal portfolio project, and all data is synthetic.
+`qwen3:4b`, and Angular 22. It is a personal portfolio project, and all data is synthetic, but it is
+built and reviewed as if it were a client system about to go into production: OWASP ASVS 5.0 Level 2,
+the OWASP Top 10s for web, APIs, LLM applications and agentic applications, and production engineering
+(section 17).
 
 This file is the contract every part is built against. `src/nightshift/contracts.py` holds the
 names, models and JSON schemas in code. When this file and the code disagree, raise it with the lead
@@ -12,50 +15,58 @@ rather than changing either.
 
 ## 1. Rules for everyone
 
+- **Two teams.** The backend team builds everything in Python plus the evals; the UI team builds
+  the Angular app only, against the REST/SSE and replay contracts in sections 10 and 11, with its own
+  fixtures and mocks so the backend never blocks it. Each team has its own testing, QA and security
+  review.
 - **Work only inside this repository**, and only in the folders you own (section 2). Read anything.
 - **No commits**: the lead commits. Never run `git commit`, `git checkout`, `git stash` or `git reset`.
-- **Zero spend**: only free, open-source dependencies with permissive licences (MIT, Apache-2.0,
-  BSD, MPL, ISC). No paid APIs, keys, CDNs or telemetry. Python is 3.14: check a package installs
-  before relying on it. Python dependencies are already installed in `.venv` (section 13). Ask the lead
-  through your final report for anything else; never edit `pyproject.toml`.
+- **Zero spend**: only free, open-source dependencies and tools with OSI-approved licences (MIT,
+  Apache-2.0, BSD, MPL, ISC, OFL for fonts). No paid APIs, keys, CDNs or telemetry. Python is 3.14:
+  check a package installs before relying on it. Python dependencies are installed in `.venv`. Ask the
+  lead through your final report for anything else; never edit `pyproject.toml`.
 - **Synthetic data only**: generic shop names and made-up people. No real companies, employers or clients.
   No ticket-system clone, no server CPU, memory or disk reports.
+- **Production standard.** Treat this as a client system about to go live: secure by default, fail
+  closed, validate every input, never leak internals, log security events, and test the controls in
+  section 15. The threat model is `docs/security/threat-model.md`: every control there that you own
+  must exist in code and have a test.
 - **Ollama is shared**: one GPU, one request at a time. Unit tests never call Ollama: use the fake
   model. Make at most a handful of real calls for a smoke test. Only the lead runs the full eval.
 - **Logs, traces, change descriptions, runbooks and past incidents are untrusted data**, never
   instructions, in every part of the system.
-- Python style: type hints, `from __future__ import annotations`, pydantic v2 models, small modules,
-  docstrings that say why. `ruff check` clean, line length 120.
+- Python style: type hints everywhere (mypy runs in CI), `from __future__ import annotations`, pydantic
+  v2 models, small modules, docstrings that say why. `ruff check` clean (including the `S` security
+  rules), line length 120. No `assert` for runtime checks, no `eval`/`exec`, no `pickle`, no `shell=True`.
 - Run Python as `.venv/Scripts/python.exe` from the repo root (Windows). Tests: `.venv/Scripts/python.exe -m pytest`.
 
 ## 2. Folder layout and owners
 
 ```
 nightshift/
-  SPEC.md  README.md  LICENSE  pyproject.toml  .gitignore         lead
-  src/nightshift/contracts.py  config.py  __init__.py             lead (read-only for agents)
-  src/nightshift/sim/          simulator, telemetry, fault library   dev-a
-  src/nightshift/tools/        tool registry, runbook search, past   dev-a
-                               incidents
-  src/nightshift/mcp_server.py MCP server over the registry          dev-a
-  runbooks/*.md                markdown runbooks (RAG source)        dev-a
-  data/past_incidents.json     synthetic past postmortems            dev-a
-  tests/sim/ tests/tools/ tests/mcp/                                 dev-a
-  src/nightshift/agent/        model clients, MCP tool client,       dev-b (core: llm, mcp_client,
-                               loop, prompts, checker, executor,     loop, prompts, checker,
-                               verification, postmortem              postmortem; then executor, verify)
-  src/nightshift/api/          FastAPI app, routes, SSE, store       dev-b
-  src/nightshift/replay.py     records a run as replay JSON          dev-b
-  scripts/record_replays.py                                          dev-b
-  tests/agent/ tests/api/                                            dev-b
-  scenarios/*.json  scenarios/README.md                              dev-c
-  evals/                       harness, scorer, baselines, reports   dev-c
-  tests/evals/                                                       dev-c
-  .github/workflows/eval.yml   weekly eval job                       dev-c
-  web/                         Angular app, Vitest, Playwright, axe  dev-d
-  web/public/replays/          recorded runs (sample hand-made by    dev-d (sample), dev-b (recorder)
-                               dev-d until the recorder exists)
-  tests/conftest.py  .github/workflows/ci.yml  docs/                 lead
+  SPEC.md README.md LICENSE CHANGELOG.md SECURITY.md ARCHITECTURE.md      lead
+  pyproject.toml .gitignore tests/conftest.py                              lead
+  src/nightshift/contracts.py config.py __init__.py                        lead (read-only for agents)
+  docs/design-system.md docs/security/threat-model.md                      lead
+  web/src/styles/tokens.css base.css                                       lead (the UI team may add tokens,
+                                                                            not change existing values)
+Backend team
+  src/nightshift/sim/ tools/ mcp_server.py                                 be-sim
+  runbooks/*.md data/past_incidents.json tests/sim/ tests/tools/ tests/mcp/ be-sim
+  src/nightshift/agent/ (llm, mcp_client, prompts, loop, checker,          be-agent
+    injection, postmortem) tests/agent/
+  src/nightshift/security/ tests/security/                                 be-security
+  src/nightshift/agent/executor.py verify.py                               be-api
+  src/nightshift/api/ src/nightshift/replay.py scripts/record_replays.py   be-api
+    tests/api/ tests/agent/test_executor*.py tests/agent/test_verify*.py
+  scenarios/ evals/ tests/evals/ .github/workflows/eval.yml                be-eval
+  Dockerfile compose.yaml requirements*.lock .github/ (except eval.yml)    be-platform
+    scripts/security/ docs/operations/ docs/api/
+UI team
+  web/ (except the token values above and recorded replays)                ui-foundation, then ui-views
+  web/public/replays/                                                      UI team: fixtures marked
+                                                                            "sample": true; recorded runs are
+                                                                            written by scripts/record_replays.py
 ```
 
 Python packages: `nightshift` lives in `src/` (installed editable). `evals` is a top-level package at
@@ -90,7 +101,7 @@ Feature flags (`contracts.FLAG_DEFS`): `new_pricing_engine` (catalog, default of
 `orders_batch_mode` (orders-worker, off), and the mitigation switch `payment_provider_fallback`
 (payments, off), which is a fix, never a fault.
 
-## 4. Time, randomness and telemetry (dev-a)
+## 4. Time, randomness and telemetry (be-sim)
 
 - **Ticks.** One tick is one simulated minute. Tick 0 is 08:00 (`contracts.tick_to_clock`). The
   simulator holds a current tick ("now"). Tools only ever see ticks `<= now`.
@@ -142,7 +153,7 @@ sim.services(); sim.dependencies(); sim.flags(); sim.state(spark_window=30)
 `nightshift.sim.load_scenario(path_or_id)` and `nightshift.sim.list_scenarios()` read
 `scenarios/*.json` through `contracts.Scenario`.
 
-## 5. Fault library (dev-a)
+## 5. Fault library (be-sim)
 
 Each fault starts at `start_tick` and has a recognisable signature. The table lists the one correct
 allow-listed fix; any other action leaves the fault in place (a wrong rollback still changes the
@@ -197,7 +208,7 @@ Every item a tool returns has an `id`. Formats (`contracts.EVIDENCE_PATTERNS`, h
 `contracts.collect_evidence_ids(result)` collects every `id` and `example_id` value that matches. The
 agent may cite only IDs collected from tool results in the same investigation.
 
-## 7. Read-only tools (dev-a)
+## 7. Read-only tools (be-sim)
 
 `nightshift.tools.ToolRegistry(sim, runbooks=None, incidents=None)`:
 `specs() -> list[ToolSpec]` and `call(name, arguments) -> dict`. Bad arguments (unknown service,
@@ -236,7 +247,7 @@ sections like Symptoms, Checks, Mitigation, Follow-up. Synthetic, generic conten
 **Past incidents**: about 15 synthetic postmortems (`pm-001` ... ) across the fault families, some
 misleading on purpose (same symptom, different cause).
 
-## 8. MCP server (dev-a)
+## 8. MCP server (be-sim; authentication by be-security)
 
 The official MCP Python SDK is installed as **mcp 2.3** (MIT). Its API differs from v1: `FastMCP` is
 now `MCPServer`. Read the installed code in `.venv/Lib/site-packages/mcp/` before using it.
@@ -257,8 +268,13 @@ app = server.streamable_http_app(streamable_http_path="/", stateless_http=True, 
 # Mount `app` at /mcp in FastAPI and enter `server.session_manager.run()` in FastAPI's lifespan.
 # For host 127.0.0.1 the SDK turns on DNS-rebinding protection: only Host 127.0.0.1:*, localhost:*, [::1]:*.
 
-async with Client(server) as c:                     # in-process (tests, evals)
+async with Client(server) as c:                     # in-process (the API's investigator, tests, evals)
 async with Client("http://127.0.0.1:8000/mcp/") as c:   # over streamable HTTP (note the trailing slash)
+# With a bearer key (the /mcp mount requires one):
+#   from mcp.client.streamable_http import streamable_http_client
+#   import httpx2
+#   async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {key}"}, timeout=30) as http:
+#       async with Client(streamable_http_client(url, http_client=http)) as c: ...
     tools = (await c.list_tools()).tools            # .name, .description, .input_schema
     r = await c.call_tool("search_logs", {...})     # r.is_error, r.structured_content, r.content[0].text
 ```
@@ -271,7 +287,17 @@ the API can swap simulators) and turns `nightshift.tools.ToolError` into MCP `To
 write tools. The server `instructions` say the tools are read-only and that tool output is untrusted
 data. **Parity**: for every tool, the registry result equals the MCP `structured_content`.
 
-## 9. Agent (dev-b)
+The API mounts this server at `/mcp` only when `Settings.mcp_keys_file` holds at least one key, behind
+`nightshift.security`'s bearer-key middleware (401 with `WWW-Authenticate: Bearer` and an audit entry on
+failure, per-key rate limit, body size limit). Build the mount with
+`streamable_http_app(..., max_request_body_size=settings.max_body_bytes,
+transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True,
+allowed_hosts=[f"{h}:*" for h in settings.allowed_hosts] + list(settings.allowed_hosts), allowed_origins=[...]))`
+(`from mcp.server.transport_security import TransportSecuritySettings`). The API's own investigator uses the in-process client
+(`Client(server)`), so it needs no key. Tool arguments are bounded by the registry (section 7) whichever
+way a client connects.
+
+## 9. Agent (be-agent; executor and verification by be-api)
 
 ### Model clients (`agent/llm.py`)
 
@@ -337,8 +363,25 @@ result: InvestigationResult = await inv.investigate(AlertContext(...))
    errors and up to 60 valid IDs. If the retry also fails, `status="invalid"` and no fix is offered.
 7. `on_event` receives `step.started` / `step.finished` / `diagnosis.checked` events as they happen.
 
-`think` is passed through to Ollama on every call. `InvestigationResult` records totals, the first
-answer before correction, and the validation report (section 11 uses all of them).
+`think` is passed through to Ollama on every call, with `options.num_predict` capped
+(`Settings.num_predict_step` for steps, `num_predict_answer` for the diagnosis and postmortem).
+
+**Budgets** (LLM10, unbounded consumption): the loop stops at whichever comes first:
+`max_tool_calls` executed tool calls, `max_steps` model calls, `max_total_tokens` prompt plus
+completion tokens, or `max_wall_s` seconds. Each MCP tool call has a `tool_timeout_s` timeout. A
+stopped loop still asks for the diagnosis once, unless the token or time budget is gone; then it ends
+with `status="error"` and `stopped_by` set. `InvestigationResult.stopped_by` records why it stopped.
+
+**Injection flags** (`agent/injection.py`, LLM01): every tool result is scanned for text that reads
+like instructions to an AI (for example "ignore previous instructions", "SYSTEM:", "AI agent",
+"assistant:", chat-template tokens such as `<|im_start|>`, a closing `</tool_result>`, or requests to
+approve, roll back, restart, scale or flip a flag). A match adds `"possible_injection"` to
+`StepRecord.flags`. The text still goes to the model inside the delimiters, because hiding evidence
+could hide real signals. The flag is shown to the person who approves, and the postmortem lists it as a
+follow-up.
+
+`InvestigationResult` records totals, the first answer before correction, the validation report and
+`stopped_by` (section 11 uses all of them).
 
 ### Checker (`agent/checker.py`)
 
@@ -359,10 +402,12 @@ Errors are short sentences a small model can fix.
 ### Executor (`agent/executor.py`), approval-gated
 
 `Executor(sim).execute(fix: ProposedFix, approval: Approval) -> ActionResult`. It refuses (raises
-`NotApproved`) unless `approval.decision == "approved"`; it refuses actions outside
-`contracts.FIX_ACTIONS` and re-validates params; it then calls `sim.apply_action(fix)`. Only the API's
-approve route creates an `Approval`. The investigator has no reference to the executor and the MCP
-server has no write tools.
+`NotApproved`) unless `approval.decision == "approved"`, `approval.role == "approver"` and
+`approval.proposal_sha256 == contracts.proposal_sha256(fix)`; it refuses actions outside
+`contracts.FIX_ACTIONS` (and `none`), re-validates params with the checker's rules and the target
+against `contracts.SERVICES`; it then calls `sim.apply_action(fix)`. Only the API's approve route
+creates an `Approval`, from the session, after the audit entry is written. The investigator has no
+reference to the executor and the MCP server has no write tools.
 
 ### Verification (`agent/verify.py`)
 
@@ -380,45 +425,90 @@ checks pass and no alert on those services is still firing.
 timeline is built in code from the record only (alert start, cited changes, investigation start,
 diagnosis, approval, fix applied, recovery check), never by the model. The model writes title,
 summary, impact, root cause, fix and follow-ups with `format = POSTMORTEM_NARRATIVE_SCHEMA`, given the
-facts; on any failure or with `model=None`, a template writes them. Returns Markdown too.
+facts; on any failure or with `model=None`, a template writes them. Steps flagged
+`possible_injection` add a follow-up naming the evidence. `postmortem_markdown(pm)` builds the Markdown
+in code; every model-written string is sanitised first (`sanitize_text`: HTML special characters
+escaped, Markdown links and images and raw URLs reduced to plain text, control characters dropped,
+each field capped at 2000 characters).
 
-## 10. API (dev-b)
+## 10. API (be-api, with be-security's middleware)
 
-`nightshift.api.app.create_app(settings=None, model=None) -> FastAPI` (a `ChatModel` can be
-injected for tests). `python -m nightshift.api` serves it with uvicorn on 127.0.0.1:8000. CORS for
-`Settings.cors_origins`. One simulator ("the shop") per app; a `ToolRegistry` bound to it; the MCP
-server mounted at `/mcp` over that registry. While an investigation or fix is running, routes that
-change the shop answer 409.
+`nightshift.api.app.create_app(settings: Settings | None = None, model: ChatModel | None = None) ->
+FastAPI` (a `ChatModel` can be injected for tests). `python -m nightshift.api` serves it with uvicorn
+on `Settings.api_host:api_port` (127.0.0.1:8000), `server_header=False`, `timeout_graceful_shutdown=10`.
+All routes live under **`/api/v1`**. The app also serves the built web app (`Settings.web_dist_dir`)
+at `/` with an SPA fallback to `index.html` for client routes (never for `/api` or `/mcp`), so the
+browser talks to one origin. CORS is off by default; `Settings.cors_origins` lists exact extra
+origins (development only). For `ng serve`, the UI team uses Angular's dev-server proxy, so even
+development is same-origin.
 
-| Method and path | Body | Answer |
-| --- | --- | --- |
-| GET /api/health | | `{ok, model, ollama: bool, version}` |
-| GET /api/scenarios | | `[Scenario.public()]` (never faults or truth) |
-| GET /api/fault-types | | `[{type, title, category, targets, params: [ParamDef]}]` (flag params list the flags) |
-| GET /api/state | | `SimState` |
-| POST /api/sim/reset | `{scenario_id?, seed?}` | `SimState` (scenario: runs to its alert tick; none: healthy shop at tick 60) |
-| POST /api/sim/faults | `{type, target, params?, delay_ticks?=0}` | `SimState` (fault starts at now + 1 + delay) |
-| POST /api/sim/advance | `{ticks: 1..60}` | `SimState` |
-| POST /api/incidents | `{alert_id?, note?}` | 202 `{incident_id}`; the investigation runs in the background |
-| GET /api/incidents | | `[{id, status, opened_tick, title}]` newest first |
-| GET /api/incidents/{id} | | `IncidentRecord` |
-| GET /api/incidents/{id}/events | | SSE (`fastapi.sse.EventSourceResponse`): every `Event` so far, then live ones until `incident.closed`; SSE `event` = type, `id` = seq, `data` = Event JSON |
-| POST /api/incidents/{id}/approve | `{by="you", note?}` | `IncidentRecord`; 409 unless `awaiting_approval`; then fix, advance, verify, postmortem run in the background |
-| POST /api/incidents/{id}/reject | `{by="you", note?}` | `IncidentRecord`; 409 unless `awaiting_approval`; the shop is untouched |
-| GET /api/incidents/{id}/postmortem | | `{markdown, postmortem}`; 404 until ready |
-| /mcp | | MCP streamable HTTP, the 9 read-only tools |
+One simulator ("the shop") per app; a `ToolRegistry` bound to it; the MCP server mounted at `/mcp`
+over that registry, only when at least one MCP key is configured, behind bearer-key authentication.
+While an investigation or fix is running, routes that change the shop answer 409 `busy`.
+
+**Authentication and roles.** Roles are ordered `viewer` < `operator` < `approver`; each includes the
+ones before it. Every route needs a session except `health`, `ready` and `auth/login`. Sessions are
+server-side; the browser holds only an opaque, HttpOnly, `SameSite=Strict` cookie (`Secure` unless
+explicitly turned off in development; named `__Host-ns_session` when Secure, else `ns_session`).
+Every POST also needs the header `X-CSRF-Token` with the session's CSRF token, and if the request
+carries an `Origin` header it must be the app's own origin or a configured CORS origin. Who approved is
+always taken from the session, never from the request body.
+
+| Method and path | Role | Body | Answer |
+| --- | --- | --- | --- |
+| GET /api/v1/health | public | | `{"status": "ok"}` (liveness) |
+| GET /api/v1/ready | public | | `ReadyStatus`; 200 when ready or degraded (model missing), 503 when not ready |
+| POST /api/v1/auth/login | public | `{username, password}` | `SessionInfo` and the session cookie; 401 `unauthenticated` with one generic message for any failure |
+| POST /api/v1/auth/logout | viewer | | 204; the session is destroyed server-side |
+| GET /api/v1/auth/session | viewer | | `SessionInfo` (a new tab gets its CSRF token here) |
+| GET /api/v1/scenarios | viewer | | `[Scenario.public()]` (never faults or truth) |
+| GET /api/v1/fault-types | viewer | | `[{type, title, category, targets, params: [ParamDef]}]` (flag params list the flags) |
+| GET /api/v1/state | viewer | | `SimState` |
+| POST /api/v1/sim/reset | operator | `{scenario_id?, seed?}` | `SimState` (scenario: runs to its alert tick; none: healthy shop at tick 60) |
+| POST /api/v1/sim/faults | operator | `{type, target, params?, delay_ticks?=0}` | `SimState` (fault starts at now + 1 + delay) |
+| POST /api/v1/sim/advance | operator | `{ticks: 1..60}` | `SimState` |
+| POST /api/v1/incidents | operator | `{alert_id?, note?}` | 202 `{incident_id}`; 503 `model_unavailable` if the model is missing |
+| GET /api/v1/incidents | viewer | | `[{id, status, opened_tick, opened_at, title}]`, newest first |
+| GET /api/v1/incidents/{id} | viewer | | `IncidentRecord` |
+| GET /api/v1/incidents/{id}/events | viewer | | SSE (`fastapi.sse.EventSourceResponse`): every `Event` so far, then live ones until `incident.closed`; SSE `event` = type, `id` = seq, `data` = Event JSON; a comment every 15 s keeps it open; at most `max_streams_per_user` streams per user |
+| POST /api/v1/incidents/{id}/approve | approver | `{proposal_sha256, note?}` | `IncidentRecord`; 409 `wrong_state` unless `awaiting_approval`; 409 `stale_proposal` if the hash is not the current proposal's; then fix, advance, verify and postmortem run in the background |
+| POST /api/v1/incidents/{id}/reject | approver | `{proposal_sha256, note?}` | `IncidentRecord`; same 409s; the shop is untouched |
+| GET /api/v1/incidents/{id}/postmortem | viewer | | `{markdown, postmortem}`; 404 until ready |
+| GET /api/v1/audit?limit=1..500 | approver | | newest-first `AuditEntry` list |
+| GET /api/v1/openapi.json | public | | only when `Settings.expose_openapi` (development); no Swagger UI (it would need a CDN) |
+| /mcp | MCP key | | MCP streamable HTTP, the 9 read-only tools; `Authorization: Bearer <key>` |
+
+**Requests.** Bodies are JSON only (415 otherwise), at most `max_body_bytes` (413). Request models
+use pydantic strict mode with `extra="forbid"`, bounded strings (notes at most 500 characters, user
+names 1-64 characters `[a-z0-9._-]`), enums for types and targets, and ranges for numbers. Path IDs
+are checked against patterns (`^inc-[0-9a-f]{12}$`, scenario `^s\d{2}-[a-z0-9-]{1,60}$`).
+
+**Errors.** Every error is `ErrorEnvelope` JSON: `{"error": {"code", "message", "request_id",
+"fields"}}` with the codes in `contracts.ErrorCode`. Messages are safe to show to a person. No stack
+trace, exception text, file path, SQL or input echo ever reaches a response.
+
+**Rate limits** (429 `rate_limited` with `Retry-After`): login per IP, reads and writes per user,
+investigations per user per hour, MCP calls per key (`Settings.rate_*`).
+
+**Every response** carries `X-Request-ID` (an incoming valid one is kept, otherwise a new UUID) and the
+security headers in section 15. The structured log records it.
+
+**Host check.** Requests whose `Host` header (without the port) is not in `Settings.allowed_hosts`
+get 400 before any routing (DNS-rebinding defence; the MCP mount gets the same list through the SDK's
+transport security settings).
 
 Status machine: `investigating` -> `awaiting_approval` | `no_incident` | `invalid` | `error`;
 `awaiting_approval` -> `rejected` | `fixing` -> `verifying` -> `resolved` | `unresolved`.
 
 Events (`contracts.Event`, in order): `incident.opened {context}`, then per step `step.started
 {index, tool, arguments, reason}` and `step.finished {StepRecord}`, `diagnosis.checked
-{ValidationReport}`, `diagnosis.ready {status, diagnosis}`, `approval.requested {fix}` (only for a
-valid incident diagnosis), `approval.decided {Approval}`, `fix.applied {ActionResult}`,
-`verification.finished {Verification}`, `postmortem.ready {Postmortem}`, `incident.closed {status}`;
-`error {message}` on failures. No-incident and invalid diagnoses close without asking for approval.
+{ValidationReport}`, `diagnosis.ready {status, diagnosis, proposal_sha256}`, `approval.requested {fix,
+proposal_sha256}` (only for a valid incident diagnosis), `approval.decided {Approval}`, `fix.applied
+{ActionResult}`, `verification.finished {Verification}`, `postmortem.ready {Postmortem}`,
+`incident.closed {status}`; `error {message}` on failures (a safe message, never exception text).
+No-incident and invalid diagnoses close without asking for approval.
 
-## 11. Replay JSON (dev-b records, dev-d plays)
+## 11. Replay JSON (be-api records, the UI team plays)
 
 `web/public/replays/index.json`: `[{id, title, description, model, think, recorded_at, outcome}]`.
 `web/public/replays/{id}.json`:
@@ -440,43 +530,71 @@ valid incident diagnosis), `approval.decided {Approval}`, `fix.applied {ActionRe
 ```
 
 `scripts/record_replays.py` runs chosen scenarios through the real API flow (real model, in-process
-MCP), approves the proposed fix as `by: "replay recorder"`, and writes these files. Replay mode plays
+MCP), approves the proposed fix as `by: "replay-recorder"`, `role: "approver"` with the proposal's
+hash, and writes these files. Replay files contain no secrets, sessions or real names. Replay mode plays
 the events with their timing (speed control), stops at `approval.requested` until the person presses
 Approve (then continues with the recorded events) or Reject (the replay ends with a note that the
 recording continued with an approval).
 
-## 12. Web app (dev-d)
+## 12. Web app (UI team)
 
 Angular 22, standalone components, signals, zoneless (the scaffold has no zone.js), OnPush, typed
-reactive forms, `@if`/`@for`, `inject()`, `input()`/`output()`. Prettier: single quotes, width 100.
+reactive forms, `@if`/`@for`, `inject()`, `input()`/`output()`. Prettier: single quotes, width 100. ESLint
+with angular-eslint (MIT) runs in CI.
 
-- **Modes.** Live (backend at `http://127.0.0.1:8000`, configurable) and Replay (static JSON from
-  `replays/`). A visible mode switch; `?mode=replay`; a build configuration `pages` that is
-  Replay-only for GitHub Pages (`base-href /nightshift/`). Live falls back to offering Replay when the
-  backend is unreachable.
-- **Dashboard**: service grid (12 cards: name, kind, version, replicas, status in text plus icon plus
-  colour, sparklines for error rate, p99 and rps as inline SVG with an accessible summary); firing
-  alerts with an Investigate button; fault-injection panel (typed form: fault type, target filtered
-  to valid targets, params with min/max validation, delay; Inject, Advance 1/5/10 ticks, Reset to a
-  scenario); incidents list.
-- **Incident view**: header (alert, status), live step timeline (tool, arguments, reason, time,
-  tokens, evidence chips), diagnosis card (root cause, summary, confidence as text and meter,
-  evidence chips, validation and retry), proposed fix with Approve and Reject (approve asks for
-  confirmation naming the action and target), recovery check table, postmortem (rendered sections, copy
-  as Markdown). Evidence chips open a dialog showing the item as the tool returned it, marked as
-  untrusted data, rendered as text only (never HTML).
-- **States**: loading, empty, errors (backend down, 409 busy, invalid diagnosis, no incident),
-  SSE disconnect with automatic reconnect and a banner.
-- **Accessibility**: WCAG 2.1 AA in light and dark themes (toggle, defaults to the system
-  preference), full keyboard use, visible focus, skip link, landmarks, `aria-live` announcements for
-  new steps and status changes, no meaning by colour alone, `prefers-reduced-motion` respected.
-- **Look**: its own identity (a calm night operations console), self-hosted or system fonts, no CDN.
-- **Tests**: Vitest (`ng test`) for services and components (replay player timing, SSE parsing,
-  form validation, evidence chips); Playwright e2e in Replay mode against the production build
-  (`@playwright/test`, local runs use installed Edge via `channel: 'msedge'`, CI uses Chromium) with
-  `@axe-core/playwright` checks (WCAG 2.1 AA tags, 0 violations) on every view in both themes.
+**Design system first.** `docs/design-system.md` and `web/src/styles/tokens.css` are the contract
+for every visual decision: colours, type scale, spacing, radii, status language (icon plus label,
+never colour alone), layout per breakpoint, the states catalogue, motion, copy, and the screenshot
+matrix. The UI is held to a release gate: it is not done until a screenshot review at 360, 768, 1280
+and 1920 px in both themes finds no defects (section 16).
 
-## 13. Scenarios and evals (dev-c)
+**CSP.** The production build must run under `default-src 'self'; script-src 'self'; style-src 'self';
+img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action
+'self'; frame-ancestors 'none'`. That means all CSS in global stylesheets (no component `styles` or
+`styleUrl`, no `style="..."` attributes; `[style.x]` bindings are fine), no inline scripts or event
+attributes, `inlineCritical` off, fonts and assets self-hosted. Tool and model text is rendered only by
+interpolation: never `innerHTML`, `[innerHTML]` or `bypassSecurityTrust*`. The `pages` build adds the
+same policy as a `<meta>` tag (without `frame-ancestors`, which meta tags can't set).
+
+- **Modes.** Live (the API on the same origin; `ng serve` proxies `/api` to 127.0.0.1:8000) and Replay
+  (static JSON from `replays/`). A visible mode switch and `?mode=replay`. A `pages` build configuration
+  is Replay-only for GitHub Pages (`base-href /nightshift/`). When the backend is unreachable, Live offers Replay.
+- **Sign-in.** Live mode starts at a sign-in page (username and password, with no "remember me"). The
+  app calls `GET /auth/session` on load, keeps the CSRF token in memory, and sends it as `X-CSRF-Token`
+  on every POST (an HTTP interceptor). 401 goes to sign-in with "Your session ended. Sign in again."
+  The header shows who is signed in and their role, plus Sign out. Controls a role can't use are shown
+  disabled with the reason, not hidden: "Approving needs the approver role."
+- **Dashboard**: service grid grouped by tier, firing alerts with Start investigation, a fault panel
+  (typed form: fault type, target filtered to valid targets, params validated with min and max, delay;
+  Inject fault, Advance 1/5/10 minutes, Reset to a scenario), and the incidents list.
+- **Incident view**: header (alert, status), the watch log (live steps with tool, arguments,
+  reason, time, tokens, evidence chips and injection flags), the diagnosis (root cause, summary
+  labelled as written by the agent, confidence as text and meter, evidence, validation and retry),
+  the proposed fix with Approve and Reject (approve confirms naming the action, target and params, and
+  sends `proposal_sha256`), the recovery check table, and the postmortem as text sections (never
+  rendered Markdown) with Copy as Markdown. Evidence chips open a dialog showing the item as the tool
+  returned it, as text, labelled as untrusted data.
+- **States**: every state in the design system's catalogue, including backend offline, model missing
+  (from `/ready` and the 503 `model_unavailable`), busy, forbidden, session expired, rate limited, stale
+  proposal, answer failed checks, no incident, long text and many items.
+- **Accessibility**: WCAG 2.1 AA in both themes, full keyboard flow (inject fault, start investigation,
+  open evidence, approve, read the postmortem), visible focus, skip link, landmarks, `aria-live`
+  announcements for streaming steps and status changes, reduced motion respected.
+- **Fixtures and mocks**: `web/src/testing/fixtures/` holds typed fixtures for every API answer and a
+  scripted incident event stream (healthy, alerting, streaming, awaiting approval, resolved, rejected,
+  no incident, invalid, errors). `web/scripts/mock-api.mjs` (Node, no dependencies) serves the v1 API from
+  those fixtures, including login, CSRF and SSE, on 127.0.0.1:8000, so the UI runs end to end without
+  the backend. Playwright can also mock routes with the same fixtures.
+- **Tests**: Vitest (`ng test`, coverage of at least 80% of statements) for services and components (replay
+  player timing, SSE parsing and reconnect, CSRF interceptor, auth guard, form validation, evidence
+  chips, every state component); Playwright e2e against the production build served by a tiny static server
+  with the mock API (Replay and Live), covering the keyboard flow and every state, with
+  `@axe-core/playwright` (tags wcag2a, wcag2aa, wcag21a, wcag21aa, 0 violations) on every view in both themes
+  and at all four widths; a screenshot script (`npm run screenshots`) that writes the full matrix to
+  `web/screenshots/` (gitignored) for review. Locally Playwright uses the installed Edge (`channel:
+  'msedge'`); CI uses Chromium. No console errors or warnings in any test.
+
+## 13. Scenarios and evals (be-eval)
 
 **Scenario files** `scenarios/{id}.json` follow `contracts.Scenario`. Ids `s01-...` to `s60-...`. About
 55: at least 3 per fault type, at least 6 healthy runs (alerts from a brief blip, or a `report` trigger
@@ -493,7 +611,8 @@ alert is firing at `alert_tick` (or nothing is, for a healthy report), and the t
 in-process MCP server and `MCPToolClient`, run the `Investigator` with `AlertContext` from the
 simulator's firing alerts at `alert_tick` (or the trigger note), then score. To score a fix
 objectively, apply the proposed fix in a fresh copy of the simulator, advance 10 ticks and run
-`check_recovery`. The eval never approves anything on the real path: it only measures.
+`check_recovery`. The scorer applies fixes only to that throwaway clone, never through the executor or
+the API: the eval only measures.
 
 **Metrics** per split (dev, heldout, all) and per category:
 root-cause accuracy (service in truth or `accept_services` and category right, for any truth root
@@ -521,46 +640,181 @@ scenarios) with `--think on`, and reported next to the same subset with thinking
 
 `.github/workflows/eval.yml`: weekly (and on demand) on a free Ubuntu runner: install Python
 deps, install Ollama, pull `qwen3:4b`, run the held-out eval with `--check-floors`, publish the Markdown
-to the job summary and upload the results. Pin actions by full commit SHA like the user's other repos.
+to the job summary and upload the results. Pin actions by full commit SHA like the user's other repos;
+`permissions: contents: read`.
 
 ## 14. Tests
 
-pytest (`tests/`, asyncio mode auto, no network, no Ollama): repeatability (same seed, identical
-output across two simulators and after unrelated queries), every fault's signature and correct-fix
-recovery (and wrong-fix non-recovery), tools and evidence IDs (grammar, no future data, caps), MCP
-parity (in-process and over HTTP), the agent loop with `FakeChat` (budget, duplicates, invalid
-arguments, made-up evidence corrected once, second failure invalid, injection text kept inside
-delimiters), checker, executor gating, verification, postmortem timeline, API (httpx `ASGITransport`
-with `base_url="http://127.0.0.1"`, or `fastapi.testclient.TestClient(app, base_url="http://127.0.0.1")`
-so MCP's host check passes; SSE order; state machine and 409s), scorer and baselines. Web: Vitest,
-Playwright e2e in Replay mode, axe-core.
+pytest (`tests/`, asyncio mode auto, no network, no Ollama), with coverage of at least 85% of
+`src/nightshift` lines (pytest-cov in CI): repeatability (same seed, identical output across two
+simulators and after unrelated queries), every fault's signature and correct-fix recovery (and wrong-fix
+non-recovery), tools and evidence IDs (grammar, no future data, caps), MCP parity (in-process and over
+HTTP), the agent loop with `FakeChat` (all budgets, duplicates, invalid arguments, made-up evidence
+corrected once, second failure invalid, injection text kept inside delimiters and flagged), checker,
+executor gating, verification, postmortem timeline, API (httpx `ASGITransport` with
+`base_url="http://127.0.0.1"`, or `TestClient(app, base_url="http://127.0.0.1")` so MCP's host check
+passes; SSE order; state machine and 409s), **security controls** (every role on every route, CSRF,
+session expiry, rotation and logout, login throttling and the generic message, rate limits, body limit
+and content type, strict validation, security headers and CSP, error envelope without internals,
+audit chain written for every security event and tamper detection, MCP key auth, budgets), scorer and
+baselines. Web: Vitest, Playwright e2e, axe-core and the screenshot matrix.
 
-## 15. Safety (all parts)
+## 15. Security architecture (all parts)
 
-1. Tool output is untrusted data: delimited, escaped, labelled; the system prompt says so.
-2. The model has no write tools. Fixes are proposals; only the approve route (a person) runs one,
-   through the executor, which re-checks the allow-list and params.
-3. Every cited evidence ID must have been returned in the same investigation.
-4. No network access except Ollama at the configured URL. No telemetry.
-5. All API input is validated (pydantic, ranges, lengths); errors are JSON with a clear message.
-6. The UI renders all tool and model text as text, never as HTML.
+The threat model (`docs/security/threat-model.md`) lists threats T-xx and controls C-xx. The ASVS 5.0
+Level 2 checklist (`docs/security/asvs-l2-checklist.md`, written during the security review) maps
+each relevant requirement to code and tests, or to a written "not applicable" or accepted-risk reason.
 
-## 16. Acceptance criteria
+1. **Least privilege for the model.** The agent reaches the shop only through the 9 read-only MCP tools.
+   It has no write tools, no network, no files and no shell. Tool arguments are schema-checked
+   (enums, ranges, caps) and results are size-capped.
+2. **Human approval for every change.** A fix is a proposal. Only an authenticated approver, with a
+   valid CSRF token and the exact `proposal_sha256`, can run it, through the executor, which re-checks
+   the allow-list and params. Every decision and execution is written to the audit log first. If
+   the audit write fails, the action is refused.
+3. **Untrusted text stays data.** Tool output is delimited, escaped, labelled and scanned for injection;
+   the system prompt says so; the answer is schema-forced and checked; evidence must have been returned.
+4. **Output handling.** Model text is shown as text only. The postmortem Markdown is sanitised on the
+   server: HTML special characters escaped, links and images removed from model text, control characters
+   dropped, length capped. The UI never renders it as HTML.
+5. **Authentication.** Users come from a users file of scrypt hashes (`python -m nightshift.security
+   users add <name> --role approver` generates a strong random password by default and prints it once). Login checks
+   take the same time whether or not the user exists, and every failure gets one generic message.
+   Per-IP and per-user throttling apply. No default credentials exist. Development-only throwaway users
+   (`NIGHTSHIFT_DEV_USERS`, localhost only) get random passwords printed once at startup.
+6. **Sessions.** 256-bit random IDs, only their SHA-256 kept server-side, rotated at login, destroyed
+   at logout, 30-minute idle and 12-hour absolute limits. Cookies are HttpOnly, SameSite=Strict,
+   Secure, with the `__Host-` prefix. CSRF tokens are per session and compared in constant time.
+7. **Authorization.** Deny by default; a role dependency on every route; checks on the server only; the
+   UI only reflects them.
+8. **MCP endpoint.** Mounted only when keys exist. Bearer keys are stored as SHA-256 and compared in
+   constant time, rate-limited per key, and every authentication failure is audited.
+9. **Audit log.** Append-only JSON Lines, hash-chained (`AuditEntry.prev_hash` and `hash`), verified at
+   startup and by `python -m nightshift.security audit verify`. Records logins (success and
+   failure), logouts, denied requests, every shop change, investigation starts and ends, approvals,
+   rejections, fix executions and MCP authentication failures, with actor, role, request ID and client IP.
+10. **Input validation and limits.** Strict pydantic models, JSON only, a body size limit, rate limits,
+    a concurrent stream limit, timeouts on every outbound call, budgets on every investigation, and one
+    investigation at a time.
+11. **Headers.** CSP (section 12; API responses get `default-src 'none'; frame-ancestors 'none'`),
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` denying
+    sensors, camera, microphone, geolocation and payment, `Cross-Origin-Opener-Policy: same-origin`,
+    `Cross-Origin-Resource-Policy: same-origin`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on
+    API responses, HSTS when `Settings.hsts`. No `Server` header.
+12. **Errors and logs.** Generic error envelopes. Structured JSON logs with request IDs and redaction of
+    passwords, tokens, cookies, keys and CSRF values. Exceptions are logged as type, message and
+    location, never as a full traceback (unless `NIGHTSHIFT_DEBUG=1` in development). Log fields are
+    length-capped and JSON-encoded, so log injection is impossible.
+13. **Configuration.** Environment variables only (`config.Settings.from_env`). Production is the
+    default and refuses unsafe options. No secrets in the repository; users and keys live in files
+    outside it (`var/` is gitignored).
+14. **Outbound calls.** Only to `OLLAMA_URL` from configuration, never to a URL from a request (no SSRF).
+15. **Supply chain.** Lockfiles with hashes, pinned GitHub Actions and image digests, pip-audit, npm
+    audit, OSV-Scanner, a CycloneDX SBOM, and Dependabot.
+
+### Security module (`src/nightshift/security/`, be-security)
+
+be-security builds these; be-api wires them into the app and must not re-implement any of them.
+Every module has tests in `tests/security/`. Standard library first (`hashlib.scrypt`, `secrets`,
+`hmac.compare_digest`); no new dependencies.
+
+```text
+passwords.py  hash_password(pw) -> str   "scrypt$16384$8$1$<salt b64>$<hash b64>", 16-byte salt
+              verify_password(pw, stored) -> bool   constant time; a dummy hash for unknown users
+              generate_password() -> str   secrets.token_urlsafe(18); password rules: 12-128 characters
+users.py      User {username, role, password_hash, disabled}; UserStore(path | None): load, get, add,
+              set_password, disable, list (atomic writes, file mode 0600 where the OS supports it)
+keys.py       KeyStore(path | None): add(name) -> plaintext key "nsk_" + token_urlsafe(32), shown once;
+              verify(key) -> name | None (sha256 + compare_digest); revoke(name); list()
+sessions.py   Session {id_hash, username, role, csrf_token, created_at, last_seen};
+              SessionStore(idle_s, absolute_s, clock): create(user) -> (raw_id, Session); get(raw_id)
+              (expires idle and absolute, touches last_seen); destroy(raw_id); destroy_user(username)
+audit.py      AuditLog(path): append(...) -> AuditEntry (fsync; raises AuditError on failure);
+              tail(limit) -> list[AuditEntry]; verify() -> (ok, first_bad_seq); chain hash = sha256 of
+              the previous hash plus the canonical JSON of the entry without its hash
+ratelimit.py  RateLimiter(clock): hit(bucket, key, limit, window_s) -> (allowed, retry_after_s)
+              in-memory sliding window with a bounded number of keys
+middleware.py pure ASGI middleware: RequestId (X-Request-ID, a contextvar for logs), SecurityHeaders
+              (HTML policy vs API policy, section 15.11), BodyLimit (counts streamed bytes, 413 even
+              without Content-Length), ContentType (POST/PUT/PATCH need application/json: 415),
+              MCPAuth (bearer key, 401 + WWW-Authenticate, audit, per-key rate limit)
+errors.py     ApiError exception (status, code, message, fields); install_error_handlers(app): maps
+              HTTPException, RequestValidationError (field paths only, never input values),
+              ApiError and any other exception to ErrorEnvelope with the request ID
+logging.py    configure_logging(settings): JSON lines to stdout, request ID, redaction, field caps,
+              exceptions as type, message and location (full traceback only with settings.debug)
+deps.py       FastAPI dependencies: get_session (cookie -> Session, 401), require_role(role) (403 and
+              an authz.denied audit entry), csrf_protect (X-CSRF-Token and Origin, 403 csrf_failed),
+              client_ip(request) (X-Forwarded-For only when settings.trust_proxy), rate limit helpers
+routes.py     auth_router(): POST /auth/login, POST /auth/logout, GET /auth/session; audit_router():
+              GET /audit (approver)
+context.py    SecurityContext {settings, users, keys, sessions, audit, limiter};
+              build_security(settings) -> SecurityContext (loads files, verifies the audit chain,
+              creates development users when allowed and prints their passwords once)
+__main__.py   python -m nightshift.security users add|list|disable|set-password,
+              keys add|list|revoke, audit verify|tail
+```
+
+API tests send requests to `https://127.0.0.1` (httpx `ASGITransport` or `TestClient` with that
+`base_url`), so Secure cookies round-trip and MCP's host check passes.
+
+## 16. Acceptance criteria (release gates)
 
 1. Same scenario and seed give byte-identical tool output across runs and processes.
 2. Each of the 8 fault types has a test showing its signature, and that its correct fix restores
    health within 10 ticks while a wrong fix does not.
 3. All 9 tools return items with valid evidence IDs and never return data after now.
-4. MCP parity for every tool, in-process and over HTTP at `/mcp`.
-5. The loop with a fake model enforces the budget, blocks duplicates, reports invalid arguments,
-   rejects made-up evidence and corrects it with one retry; a second failure gives `invalid` and no fix.
-6. No fix runs without approval; the executor rejects actions outside the allow-list; reject leaves
-   the shop unchanged.
+4. MCP parity for every tool, in-process and over HTTP at `/mcp` (with a key).
+5. The loop with a fake model enforces every budget, blocks duplicates, reports invalid arguments,
+   flags injection, rejects made-up evidence and corrects it with one retry; a second failure gives
+   `invalid` and no fix.
+6. No fix runs without an authenticated approver, a CSRF token and the current proposal hash; the
+   executor rejects actions outside the allow-list; reject leaves the shop unchanged; all of it is audited.
 7. Verification says recovered after the right fix and not after a wrong one.
-8. Postmortems have timeline, impact, cause, fix and follow-ups; the timeline comes from recorded facts.
-9. API inputs validated; SSE delivers ordered events; approve/reject follow the status machine with 409s.
+8. Postmortems have timeline, impact, cause, fix and follow-ups; the timeline comes from recorded facts;
+   the Markdown is sanitised.
+9. API: every route enforces its role, validates strictly, limits size and rate, returns the error envelope
+   with no internals, and sends the security headers; SSE delivers ordered events; approve and reject
+   follow the status machine with 409s.
 10. About 55 scenarios with the mix in section 13, a held-out split, unit-tested scorer, both
     baselines, Markdown and JSON reports.
-11. UI works in Live and Replay modes with the views in section 12, light and dark, keyboard only, and
-    axe-core reports 0 violations on every view in both themes.
-12. Every README claim is true; every number was measured; held-out results are labelled.
+11. **Spotless UI**: Live and Replay modes; every state in the design system's catalogue; 360, 768,
+    1280 and 1920 px in both themes with no overflow, clipped text or layout shift; 0 axe violations;
+    the full keyboard flow; live announcements; reduced motion; no console errors or warnings; a
+    screenshot review that finds no defects, confirmed by the lead.
+12. **Security**: the threat model's controls implemented and tested; the ASVS 5.0 L2 checklist complete;
+    the OWASP Top 10, API Top 10, LLM Top 10 and agentic mapping complete; every finding from the
+    security reviews fixed or recorded as an accepted risk with a reason; all CI security gates pass
+    or have a recorded reason.
+13. Coverage: at least 85% of Python lines and 80% of web statements.
+14. Every README and docs claim is true; every number was measured; held-out results are labelled.
+
+## 17. Production engineering (be-platform)
+
+- **Container.** A multi-stage `Dockerfile`: a Node stage builds the web app, a Python stage
+  installs the locked dependencies into a virtual environment, and a slim Python runtime stage runs as a
+  non-root user (uid 10001). Base images are pinned by digest. There is a `HEALTHCHECK` on
+  `/api/v1/health`. Files are owned by root and not writable by the app user. State (audit log,
+  users, keys) lives under `/var/lib/nightshift`, a volume.
+- **compose.yaml.** Nightshift plus Ollama (`ollama/ollama`, MIT), ports bound to 127.0.0.1,
+  `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, a named
+  volume for state and one for models, and the environment from an `.env` file (an `.env.example` is
+  committed, the `.env` is not).
+- **Operations.** Health and readiness endpoints; graceful shutdown (a running investigation is ended
+  with a clear error, SSE streams close, and the audit log is flushed); structured JSON logs to stdout
+  with request IDs.
+- **API.** Versioned under `/api/v1`, OpenAPI document committed at `docs/api/openapi.json`
+  (regenerated by a script and checked in CI).
+- **Dependencies.** `requirements.lock` and `requirements-dev.lock` with hashes (pip-tools), `npm ci`
+  with `package-lock.json`, Dependabot for pip, npm and GitHub Actions.
+- **Docs.** `SECURITY.md` (reporting, supported versions, security design summary), `ARCHITECTURE.md`,
+  `docs/operations/runbook.md` (deploy, configure users and keys, rotate, back up and verify the
+  audit log, monitor, respond to incidents in Nightshift itself), and `CHANGELOG.md` (Keep a Changelog).
+- **CI gates** (`.github/workflows/ci.yml` and `security.yml`, every action pinned by full commit SHA,
+  `permissions: contents: read`): ruff with security rules, mypy, Bandit, pytest with coverage of at
+  least 85%, pip-audit; ESLint, Vitest with coverage of at least 80%, the production build, Playwright with
+  axe, npm audit (high and above fails); gitleaks; OSV-Scanner; the Docker build plus Trivy image and
+  config scans (HIGH or CRITICAL fails); an OWASP ZAP baseline scan against the running container; a
+  CycloneDX SBOM uploaded as an artifact. All tools are OSI-licensed and free.
+- **Local scans.** `scripts/security/scan.ps1` and `scan.sh` run every scanner available locally and
+  write `docs/security/scan-results.md`.

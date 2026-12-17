@@ -8,6 +8,8 @@ The shop is synthetic. Nothing here describes a real company, system or process.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -37,32 +39,116 @@ class ServiceDef(BaseModel):
 SERVICE_DEFS: dict[str, ServiceDef] = {
     d.name: d
     for d in [
-        ServiceDef(name="web", kind="frontend", depends_on=("api-gateway",), version="v5.2.0", replicas=3,
-                   description="Server-rendered shop front end"),
-        ServiceDef(name="api-gateway", kind="gateway", depends_on=("auth", "catalog", "search", "cart", "checkout"),
-                   version="v3.8.1", replicas=3, description="Routes API calls and applies per-route rate limits"),
-        ServiceDef(name="auth", kind="service", depends_on=("postgres", "redis"), has_pool=True, version="v2.9.4",
-                   replicas=2, description="Sign-in and sessions"),
-        ServiceDef(name="catalog", kind="service", depends_on=("postgres", "redis"), has_pool=True, version="v4.0.3",
-                   replicas=3, description="Products and prices"),
-        ServiceDef(name="search", kind="service", depends_on=("catalog", "redis"), version="v4.1.1", replicas=2,
-                   description="Product search"),
-        ServiceDef(name="cart", kind="service", depends_on=("redis", "postgres"), has_pool=True, version="v3.3.0",
-                   replicas=2, description="Shopping carts"),
-        ServiceDef(name="checkout", kind="service", depends_on=("cart", "payments", "postgres", "orders-queue"),
-                   has_pool=True, version="v2.3.0", replicas=3, description="Places orders"),
-        ServiceDef(name="payments", kind="service", depends_on=("payment-provider", "postgres"), has_pool=True,
-                   version="v1.12.2", replicas=2, description="Charges cards through the external payment provider"),
-        ServiceDef(name="orders-queue", kind="queue", deployable=False, version="q-1", replicas=1,
-                   description="Queue of placed orders"),
-        ServiceDef(name="orders-worker", kind="worker", depends_on=("orders-queue", "postgres"), has_pool=True,
-                   version="v1.7.4", replicas=2, description="Consumes the orders queue and fulfils orders"),
-        ServiceDef(name="postgres", kind="database", deployable=False, version="pg-16.4", replicas=1,
-                   description="Primary database"),
-        ServiceDef(name="redis", kind="cache", deployable=False, version="redis-7.4", replicas=1,
-                   description="Cache and session store"),
-        ServiceDef(name="payment-provider", kind="external", deployable=False, version="external", replicas=1,
-                   description="External card payment provider (outside our control)"),
+        ServiceDef(
+            name="web",
+            kind="frontend",
+            depends_on=("api-gateway",),
+            version="v5.2.0",
+            replicas=3,
+            description="Server-rendered shop front end",
+        ),
+        ServiceDef(
+            name="api-gateway",
+            kind="gateway",
+            depends_on=("auth", "catalog", "search", "cart", "checkout"),
+            version="v3.8.1",
+            replicas=3,
+            description="Routes API calls and applies per-route rate limits",
+        ),
+        ServiceDef(
+            name="auth",
+            kind="service",
+            depends_on=("postgres", "redis"),
+            has_pool=True,
+            version="v2.9.4",
+            replicas=2,
+            description="Sign-in and sessions",
+        ),
+        ServiceDef(
+            name="catalog",
+            kind="service",
+            depends_on=("postgres", "redis"),
+            has_pool=True,
+            version="v4.0.3",
+            replicas=3,
+            description="Products and prices",
+        ),
+        ServiceDef(
+            name="search",
+            kind="service",
+            depends_on=("catalog", "redis"),
+            version="v4.1.1",
+            replicas=2,
+            description="Product search",
+        ),
+        ServiceDef(
+            name="cart",
+            kind="service",
+            depends_on=("redis", "postgres"),
+            has_pool=True,
+            version="v3.3.0",
+            replicas=2,
+            description="Shopping carts",
+        ),
+        ServiceDef(
+            name="checkout",
+            kind="service",
+            depends_on=("cart", "payments", "postgres", "orders-queue"),
+            has_pool=True,
+            version="v2.3.0",
+            replicas=3,
+            description="Places orders",
+        ),
+        ServiceDef(
+            name="payments",
+            kind="service",
+            depends_on=("payment-provider", "postgres"),
+            has_pool=True,
+            version="v1.12.2",
+            replicas=2,
+            description="Charges cards through the external payment provider",
+        ),
+        ServiceDef(
+            name="orders-queue",
+            kind="queue",
+            deployable=False,
+            version="q-1",
+            replicas=1,
+            description="Queue of placed orders",
+        ),
+        ServiceDef(
+            name="orders-worker",
+            kind="worker",
+            depends_on=("orders-queue", "postgres"),
+            has_pool=True,
+            version="v1.7.4",
+            replicas=2,
+            description="Consumes the orders queue and fulfils orders",
+        ),
+        ServiceDef(
+            name="postgres",
+            kind="database",
+            deployable=False,
+            version="pg-16.4",
+            replicas=1,
+            description="Primary database",
+        ),
+        ServiceDef(
+            name="redis",
+            kind="cache",
+            deployable=False,
+            version="redis-7.4",
+            replicas=1,
+            description="Cache and session store",
+        ),
+        ServiceDef(
+            name="payment-provider",
+            kind="external",
+            deployable=False,
+            version="external",
+            replicas=1,
+            description="External card payment provider (outside our control)",
+        ),
     ]
 }
 
@@ -136,18 +222,31 @@ FLAG_DEFS: dict[str, FlagDef] = {
     "one_click_checkout": FlagDef(service="checkout", default=False, description="Buy with one click"),
     "search_typo_tolerance": FlagDef(service="search", default=True, description="Fuzzy matching for typos"),
     "orders_batch_mode": FlagDef(service="orders-worker", default=False, description="Process orders in batches"),
-    "payment_provider_fallback": FlagDef(service="payments", default=False, mitigation=True,
-                                         description="Send charges to the fallback payment provider"),
+    "payment_provider_fallback": FlagDef(
+        service="payments", default=False, mitigation=True, description="Send charges to the fallback payment provider"
+    ),
 }
 FLAGS: tuple[str, ...] = tuple(FLAG_DEFS)
 
 Category = Literal[
-    "bad_deploy", "slow_query", "pool_exhaustion", "cache_outage",
-    "dependency_timeout", "bad_flag", "crash_loop", "traffic_spike",
+    "bad_deploy",
+    "slow_query",
+    "pool_exhaustion",
+    "cache_outage",
+    "dependency_timeout",
+    "bad_flag",
+    "crash_loop",
+    "traffic_spike",
 ]
 CATEGORIES: tuple[str, ...] = (
-    "bad_deploy", "slow_query", "pool_exhaustion", "cache_outage",
-    "dependency_timeout", "bad_flag", "crash_loop", "traffic_spike",
+    "bad_deploy",
+    "slow_query",
+    "pool_exhaustion",
+    "cache_outage",
+    "dependency_timeout",
+    "bad_flag",
+    "crash_loop",
+    "traffic_spike",
 )
 CATEGORY_DESCRIPTIONS: dict[str, str] = {
     "bad_deploy": "a new version of a service fails requests",
@@ -171,12 +270,24 @@ FIX_ACTION_PARAMS: dict[str, str] = {
 MAX_REPLICAS = 20
 
 FaultType = Literal[
-    "bad_deploy", "slow_query", "pool_exhaustion", "cache_outage",
-    "provider_timeout", "bad_flag", "crash_loop", "traffic_spike",
+    "bad_deploy",
+    "slow_query",
+    "pool_exhaustion",
+    "cache_outage",
+    "provider_timeout",
+    "bad_flag",
+    "crash_loop",
+    "traffic_spike",
 ]
 FAULT_TYPES: tuple[str, ...] = (
-    "bad_deploy", "slow_query", "pool_exhaustion", "cache_outage",
-    "provider_timeout", "bad_flag", "crash_loop", "traffic_spike",
+    "bad_deploy",
+    "slow_query",
+    "pool_exhaustion",
+    "cache_outage",
+    "provider_timeout",
+    "bad_flag",
+    "crash_loop",
+    "traffic_spike",
 )
 FAULT_CATEGORY: dict[str, str] = {
     "bad_deploy": "bad_deploy",
@@ -213,38 +324,76 @@ class ParamDef(BaseModel):
 
 FAULT_PARAMS: dict[str, tuple[ParamDef, ...]] = {
     "bad_deploy": (
-        ParamDef(name="version", type="string", default=None,
-                 description="New version; default: next patch version"),
-        ParamDef(name="error_rate", type="number", default=0.3, min=0.05, max=0.9,
-                 description="Share of the service's requests that fail"),
+        ParamDef(name="version", type="string", default=None, description="New version; default: next patch version"),
+        ParamDef(
+            name="error_rate",
+            type="number",
+            default=0.3,
+            min=0.05,
+            max=0.9,
+            description="Share of the service's requests that fail",
+        ),
     ),
     "slow_query": (
-        ParamDef(name="version", type="string", default=None,
-                 description="New version; default: next patch version"),
-        ParamDef(name="slowdown", type="number", default=8, min=2, max=20,
-                 description="How many times slower the new query is"),
+        ParamDef(name="version", type="string", default=None, description="New version; default: next patch version"),
+        ParamDef(
+            name="slowdown",
+            type="number",
+            default=8,
+            min=2,
+            max=20,
+            description="How many times slower the new query is",
+        ),
     ),
     "pool_exhaustion": (
-        ParamDef(name="leak_per_tick", type="number", default=0.04, min=0.01, max=0.2,
-                 description="Share of the pool leaked per minute"),
+        ParamDef(
+            name="leak_per_tick",
+            type="number",
+            default=0.04,
+            min=0.01,
+            max=0.2,
+            description="Share of the pool leaked per minute",
+        ),
     ),
     "cache_outage": (),
     "provider_timeout": (
-        ParamDef(name="timeout_rate", type="number", default=0.4, min=0.1, max=0.9,
-                 description="Share of provider calls that time out"),
+        ParamDef(
+            name="timeout_rate",
+            type="number",
+            default=0.4,
+            min=0.1,
+            max=0.9,
+            description="Share of provider calls that time out",
+        ),
     ),
     "bad_flag": (
         ParamDef(name="flag", type="flag", default=None, description="Flag that is switched to its non-default value"),
-        ParamDef(name="error_rate", type="number", default=0.3, min=0.05, max=0.9,
-                 description="Share of the service's requests that fail"),
+        ParamDef(
+            name="error_rate",
+            type="number",
+            default=0.3,
+            min=0.05,
+            max=0.9,
+            description="Share of the service's requests that fail",
+        ),
     ),
     "crash_loop": (
-        ParamDef(name="version", type="string", default=None,
-                 description="New version that crashes on start; default: next minor version"),
+        ParamDef(
+            name="version",
+            type="string",
+            default=None,
+            description="New version that crashes on start; default: next minor version",
+        ),
     ),
     "traffic_spike": (
-        ParamDef(name="multiplier", type="number", default=4, min=2, max=8,
-                 description="How many times the normal traffic arrives"),
+        ParamDef(
+            name="multiplier",
+            type="number",
+            default=4,
+            min=2,
+            max=8,
+            description="How many times the normal traffic arrives",
+        ),
     ),
 }
 
@@ -580,8 +729,13 @@ class Scenario(BaseModel):
 
     def public(self) -> dict[str, Any]:
         """What the API and UI may show: no faults, noise, injections or truth."""
-        return {"id": self.id, "title": self.title, "description": self.description,
-                "split": self.split, "tags": self.tags}
+        return {
+            "id": self.id,
+            "title": self.title,
+            "description": self.description,
+            "split": self.split,
+            "tags": self.tags,
+        }
 
 
 # --------------------------------------------------------------------------------------------------
@@ -621,9 +775,18 @@ class ActionResult(BaseModel):
 
 class Approval(BaseModel):
     decision: Literal["approved", "rejected"]
-    by: str
+    by: str  # username from the server-side session, never from the request body
+    role: str
     note: str | None = None
     tick: int
+    at: str  # UTC time, ISO 8601
+    proposal_sha256: str  # the exact proposal that was approved or rejected
+
+
+def proposal_sha256(fix: ProposedFix) -> str:
+    """Hash of a proposed fix in canonical JSON. Approve requests must quote it (no stale approvals)."""
+    canonical = json.dumps(fix.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class RecoveryCheck(BaseModel):
@@ -702,6 +865,7 @@ class StepRecord(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
     result_preview: str = ""  # at most 600 characters
     result: dict[str, Any] | None = None
+    flags: list[str] = Field(default_factory=list)  # e.g. "possible_injection": instruction-like text in tool output
     model_ms: float = 0.0
     tool_ms: float = 0.0
     prompt_tokens: int = 0
@@ -731,6 +895,7 @@ class InvestigationResult(BaseModel):
     model: str
     think: bool
     step_mode: Literal["schema", "native"]
+    stopped_by: Literal["answer", "tool_budget", "step_budget", "token_budget", "time_budget", "error"] = "answer"
     error: str | None = None
 
 
@@ -759,17 +924,28 @@ class Event(BaseModel):
 
 
 IncidentStatus = Literal[
-    "investigating", "awaiting_approval", "fixing", "verifying",
-    "resolved", "unresolved", "rejected", "no_incident", "invalid", "error",
+    "investigating",
+    "awaiting_approval",
+    "fixing",
+    "verifying",
+    "resolved",
+    "unresolved",
+    "rejected",
+    "no_incident",
+    "invalid",
+    "error",
 ]
 TERMINAL_STATUSES: tuple[str, ...] = ("resolved", "unresolved", "rejected", "no_incident", "invalid", "error")
 
 
 class IncidentRecord(BaseModel):
-    id: str
+    id: str  # "inc-" + 12 lowercase hex characters
     status: IncidentStatus
     opened_tick: int
+    opened_at: str  # UTC time, ISO 8601
+    started_by: str  # username
     scenario_id: str | None = None
+    proposal_sha256: str | None = None  # set when a fix is proposed
     context: AlertContext
     investigation: InvestigationResult | None = None
     diagnosis: Diagnosis | None = None
@@ -777,6 +953,74 @@ class IncidentRecord(BaseModel):
     action: ActionResult | None = None
     verification: Verification | None = None
     postmortem: Postmortem | None = None
+
+
+# --------------------------------------------------------------------------------------------------
+# API envelopes shared with the web app (SPEC section 10)
+# --------------------------------------------------------------------------------------------------
+
+Role = Literal["viewer", "operator", "approver"]
+ROLES: tuple[str, ...] = ("viewer", "operator", "approver")  # each role includes the ones before it
+
+ErrorCode = Literal[
+    "validation_error",
+    "unauthenticated",
+    "forbidden",
+    "csrf_failed",
+    "not_found",
+    "busy",
+    "stale_proposal",
+    "wrong_state",
+    "rate_limited",
+    "payload_too_large",
+    "unsupported_media_type",
+    "model_unavailable",
+    "internal",
+]
+
+
+class ApiError(BaseModel):
+    code: ErrorCode
+    message: str  # safe to show to a person; never a stack trace or internal detail
+    request_id: str
+    fields: dict[str, str] = Field(default_factory=dict)  # validation errors: field path -> message
+
+
+class ErrorEnvelope(BaseModel):
+    error: ApiError
+
+
+class UserInfo(BaseModel):
+    username: str
+    role: Role
+
+
+class SessionInfo(BaseModel):
+    user: UserInfo
+    csrf_token: str  # send back as the X-CSRF-Token header on every POST
+
+
+class ReadyStatus(BaseModel):
+    status: Literal["ready", "degraded", "not_ready"]
+    checks: dict[str, str]  # simulator, runbooks, audit_log, model ("ok", "unreachable", "missing")
+
+
+AuditOutcome = Literal["success", "failure", "denied"]
+
+
+class AuditEntry(BaseModel):
+    seq: int
+    at: str  # UTC time, ISO 8601
+    actor: str  # username, MCP key name, or "system"
+    role: str
+    action: str  # e.g. "fix.approved", "auth.login_failed"
+    target: str | None = None  # incident id, scenario id, ...
+    outcome: AuditOutcome
+    details: dict[str, Any] = Field(default_factory=dict)  # never secrets
+    request_id: str | None = None
+    client_ip: str | None = None
+    prev_hash: str  # hash of the previous entry ("0" * 64 for the first)
+    hash: str  # sha256 over prev_hash and this entry's canonical JSON without `hash`
 
 
 # --------------------------------------------------------------------------------------------------

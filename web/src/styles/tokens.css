@@ -1,0 +1,164 @@
+/*
+ * Nightshift design tokens (see docs/design-system.md).
+ * Dark theme ("night"): a deep indigo night sky. Light theme ("dawn"): the pale blue of the hand-over hour.
+ * Every text colour below passes WCAG 2.1 AA (4.5:1) on bg, surface, raised and data; control borders
+ * (line-strong) pass 3:1. Change a colour only after re-checking those ratios.
+ */
+
+:root {
+  /* Type: Atkinson Hyperlegible, made for legibility. An on-call screen is read at 3 a.m. */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --text-xs: 0.75rem; /* 12px: never the only carrier of essential information */
+  --text-sm: 0.875rem; /* 14px: data, meta, evidence chips, table cells */
+  --text-md: 1rem; /* 16px: body */
+  --text-lg: 1.125rem; /* 18px: panel titles */
+  --text-xl: 1.3125rem; /* 21px: section headings */
+  --text-2xl: 1.5rem; /* 24px: page headings */
+  --text-3xl: 2.25rem; /* 36px: incident title, wide screens only */
+  --text-clock: 3rem; /* 48px: the shift clock, wide screens only */
+
+  --leading-tight: 1.25;
+  --leading-data: 1.4;
+  --leading-body: 1.55;
+
+  --weight-regular: 400;
+  --weight-medium: 560;
+  --weight-bold: 720;
+
+  --measure: 72ch; /* longest line for prose */
+
+  /* Space: a 4px grid. Use these, never ad-hoc pixel values. */
+  --space-1: 0.25rem; /* 4 */
+  --space-2: 0.5rem; /* 8 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.5rem; /* 24 */
+  --space-6: 2rem; /* 32 */
+  --space-7: 3rem; /* 48 */
+  --space-8: 4rem; /* 64 */
+
+  /* Shape: radius grows with the size of the thing. */
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --border: 1px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --target-min: 44px; /* minimum touch target */
+
+  /* Motion: one settle movement for new log entries; nothing moves by itself otherwise. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-quick: 120ms;
+  --duration-settle: 180ms;
+
+  /* Layout */
+  --page-max: 1600px;
+  --sidebar-width: 26rem;
+  --header-height: 4rem;
+
+  color-scheme: dark;
+}
+
+/* Night (dark): the default when the system asks for dark, or when chosen. */
+:root,
+:root[data-theme='dark'] {
+  --color-bg: #0f1730;
+  --color-surface: #172241;
+  --color-raised: #1e2b50;
+  --color-data: #121b37; /* inset blocks that show data from the shop: log lines, tool results */
+  --color-line: #2e3b63; /* dividers, tile edges (decorative) */
+  --color-line-strong: #7381ac; /* control borders: inputs, selects, secondary buttons (3:1) */
+  --color-ink: #eaeef9;
+  --color-ink-soft: #b3bedc;
+  --color-accent: #b4a8ff; /* twilight violet: primary actions, links, focus, selection */
+  --color-on-accent: #160f3d;
+  --color-accent-soft: rgb(180 168 255 / 0.14);
+
+  --status-ok: #5ed6a8;
+  --status-warn: #f4c552;
+  --status-bad: #ff8c96;
+  --status-unknown: #a9b3cf;
+  --status-ok-soft: rgb(94 214 168 / 0.12);
+  --status-warn-soft: rgb(244 197 82 / 0.13);
+  --status-bad-soft: rgb(255 140 150 / 0.13);
+  --status-unknown-soft: rgb(169 179 207 / 0.12);
+
+  --chart-line: #b3bedc;
+  --chart-threshold: #7381ac;
+  --chart-fill: rgb(179 190 220 / 0.1);
+
+  --shadow-overlay: 0 24px 64px rgb(5 8 20 / 0.55);
+  --scrim: rgb(5 8 20 / 0.6);
+
+  color-scheme: dark;
+}
+
+/* Dawn (light) */
+:root[data-theme='light'] {
+  --color-bg: #f2f4fa;
+  --color-surface: #ffffff;
+  --color-raised: #e8ecf6;
+  --color-data: #eef1f8;
+  --color-line: #d3d9e8;
+  --color-line-strong: #6f7a99;
+  --color-ink: #141b33;
+  --color-ink-soft: #46506d;
+  --color-accent: #4b3cd3;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: rgb(75 60 211 / 0.1);
+
+  --status-ok: #0a7552;
+  --status-warn: #8a5700;
+  --status-bad: #b3243a;
+  --status-unknown: #56627f;
+  --status-ok-soft: rgb(10 117 82 / 0.09);
+  --status-warn-soft: rgb(138 87 0 / 0.09);
+  --status-bad-soft: rgb(179 36 58 / 0.08);
+  --status-unknown-soft: rgb(86 98 127 / 0.09);
+
+  --chart-line: #46506d;
+  --chart-threshold: #6f7a99;
+  --chart-fill: rgb(70 80 109 / 0.08);
+
+  --shadow-overlay: 0 24px 64px rgb(20 27 51 / 0.22);
+  --scrim: rgb(20 27 51 / 0.45);
+
+  color-scheme: light;
+}
+
+/* No explicit choice: follow the system. Keep this block identical to the dawn block above. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --color-bg: #f2f4fa;
+    --color-surface: #ffffff;
+    --color-raised: #e8ecf6;
+    --color-data: #eef1f8;
+    --color-line: #d3d9e8;
+    --color-line-strong: #6f7a99;
+    --color-ink: #141b33;
+    --color-ink-soft: #46506d;
+    --color-accent: #4b3cd3;
+    --color-on-accent: #ffffff;
+    --color-accent-soft: rgb(75 60 211 / 0.1);
+
+    --status-ok: #0a7552;
+    --status-warn: #8a5700;
+    --status-bad: #b3243a;
+    --status-unknown: #56627f;
+    --status-ok-soft: rgb(10 117 82 / 0.09);
+    --status-warn-soft: rgb(138 87 0 / 0.09);
+    --status-bad-soft: rgb(179 36 58 / 0.08);
+    --status-unknown-soft: rgb(86 98 127 / 0.09);
+
+    --chart-line: #46506d;
+    --chart-threshold: #6f7a99;
+    --chart-fill: rgb(70 80 109 / 0.08);
+
+    --shadow-overlay: 0 24px 64px rgb(20 27 51 / 0.22);
+    --scrim: rgb(20 27 51 / 0.45);
+
+    color-scheme: light;
+  }
+}

@@ -21,3 +21,18 @@ evals/results/runs/
 # Local
 .env
 *.log
+
+# Runtime state (audit log, users, MCP keys) and local tool downloads
+var/
+.tools/
+.env.*
+!.env.example
+
+# UI review screenshots (generated)
+web/screenshots/
+
+# Coverage and scan output
+.coverage
+coverage.xml
+htmlcov/
+web/coverage/
