@@ -130,6 +130,7 @@ sim = Simulator(seed=7)                     # healthy shop at tick 0
 sim = Simulator.from_scenario(scenario)     # applies base overrides, schedules faults/noise/injections,
                                             # and runs to scenario.alert_tick
 sim.advance(10); sim.tick                   # move time forward
+sim.clone()                                 # independent deep copy (evals try fixes on a copy)
 sim.inject_fault(FaultSpec(...))            # start_tick <= now is clamped to now + 1
 sim.apply_action(ProposedFix(...))          # only the executor calls this (section 9)
 sim.series("checkout", "error_rate", 60, 95)   # inclusive, clipped to [0, now]
