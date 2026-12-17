@@ -20,7 +20,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9", "pytest-asyncio>=1.5", "ruff>=0.17"]
+dev = [
+  "pytest>=9",
+  "pytest-asyncio>=1.5",
+  "pytest-cov>=7",
+  "ruff>=0.17",
+  "mypy>=2.5",
+  "bandit>=1.9",
+  "pip-audit>=2.10",
+  "cyclonedx-bom>=9",
+  "pip-tools>=7.7",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -38,4 +48,41 @@ target-version = "py312"
 extend-exclude = ["web"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+# S = flake8-bandit security rules, ASYNC = blocking calls in async code, BLE = blind except.
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "BLE"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert, fixed throwaway passwords and seeded randomness.
+"tests/**" = ["S101", "S105", "S106", "S311"]
+# The simulator and the evals use seeded pseudo-randomness on purpose (repeatable runs), never for security.
+"src/nightshift/sim/**" = ["S311"]
+"evals/**" = ["S311"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+files = ["src/nightshift", "evals"]
+
+[[tool.mypy.overrides]]
+module = ["rank_bm25", "rank_bm25.*"]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.coverage.run]
+source = ["src/nightshift"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload", "class .*\\bProtocol\\):", "\\.\\.\\."]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "web", "build"]
