@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Web
+web/node_modules/
+web/dist/
+web/.angular/
+web/test-results/
+web/playwright-report/
+
+# Eval runs (latest.md / latest.json are kept)
+evals/results/runs/
+
+# Local
+.env
+*.log
