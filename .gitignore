@@ -36,3 +36,6 @@ web/screenshots/
 coverage.xml
 htmlcov/
 web/coverage/
+.mypy_cache/
+.coverage.*
+web/dist-*/
