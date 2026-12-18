@@ -1,0 +1,514 @@
+"""The investigation loop (SPEC section 9; C-11, C-22, C-25, C-26, C-27).
+
+Why it is built this way:
+- The model reaches the shop only through a `ToolClient` limited to the nine read-only tools; this
+  module never imports the simulator, the registry or the executor (C-11, T-32, T-41).
+- Every step is validated in code before anything runs: the tool must be one that was listed, the
+  arguments must match its JSON schema, and an exact repeat is refused (T-42, T-45).
+- Tool output is untrusted (TB3): it goes back inside `<tool_result ... trust="untrusted">` with `<`
+  and `>` escaped, so text in a log line cannot close the wrapper, and is cut at 3000 characters (C-25).
+  It is scanned for instruction-like text and flagged, not removed (C-26).
+- Four budgets bound each run: executed tool calls, model calls, tokens and wall time; each model
+  call's output is capped with `num_predict` (C-22, LLM10).
+- The answer is schema-forced and checked in code; one corrective retry, then `invalid` and no fix
+  (C-27). Each run starts from a fresh conversation: no memory between investigations (T-50).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import logging
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from jsonschema import SchemaError  # type: ignore[import-untyped]  # no stubs installed
+from jsonschema.validators import validator_for  # type: ignore[import-untyped]
+
+from nightshift.agent.checker import check_diagnosis
+from nightshift.agent.injection import POSSIBLE_INJECTION, scan_value
+from nightshift.agent.llm import ModelError
+from nightshift.agent.prompts import diagnosis_request, escape_angle, retry_request, system_prompt, user_message
+from nightshift.config import Settings
+from nightshift.contracts import (
+    DIAGNOSIS_SCHEMA,
+    FINAL_ANSWER_TOOL,
+    READ_ONLY_TOOLS,
+    AlertContext,
+    ChatModel,
+    ChatResult,
+    InvestigationResult,
+    StepRecord,
+    ToolCallOutcome,
+    ToolClient,
+    ToolSpec,
+    ValidationReport,
+    collect_evidence_ids,
+    evidence_kind,
+    step_schema,
+)
+
+log = logging.getLogger(__name__)
+
+RESULT_CAP = 3000
+PREVIEW_CAP = 600
+REASON_CAP = 240
+MAX_ARG_ERRORS = 3
+_TOOL_TIMEOUT_MARGIN_S = 2.0
+
+StopReason = Literal["answer", "tool_budget", "step_budget", "token_budget", "time_budget", "error"]
+EventCallback = Callable[[str, dict[str, Any]], Awaitable[None] | None]
+
+# Order in which valid IDs are offered in the corrective retry: the strongest evidence first.
+Validator = Any  # a jsonschema validator instance (the package ships no type stubs)
+
+_KIND_ORDER = ("alert", "deploy", "rollback", "flag", "config", "restart", "scale", "metric", "log", "trace")
+
+
+class _Stop(Exception):
+    """Internal: a budget ran out (or the model failed) and the loop must stop."""
+
+    def __init__(self, reason: StopReason, message: str | None = None) -> None:
+        super().__init__(reason)
+        self.reason: StopReason = reason
+        self.message = message
+
+
+@dataclass
+class _Run:
+    """State of one investigation. A new one per `investigate` call (no memory across runs)."""
+
+    started: float
+    deadline: float
+    messages: list[dict[str, Any]]
+    steps: list[StepRecord] = field(default_factory=list)
+    returned: dict[str, None] = field(default_factory=dict)  # ordered set of evidence IDs
+    executed: set[str] = field(default_factory=set)
+    tool_calls: int = 0
+    loop_calls: int = 0
+    model_calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+    @property
+    def tokens(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+
+@dataclass
+class _Choice:
+    tool: str | None
+    arguments: object
+    reason: str
+    malformed: str | None = None  # an error message when the reply could not be read as a step
+
+
+def wrap_result(tool: str, payload: dict[str, Any] | None, error: str | None = None) -> str:
+    """`<tool_result tool="name" trust="untrusted">{json}</tool_result>`, escaped and capped."""
+    body = json.dumps({"error": error} if error is not None else payload, ensure_ascii=False, separators=(",", ":"))
+    body = escape_angle(body)
+    note = ""
+    if len(body) > RESULT_CAP:
+        note = f" [cut at {RESULT_CAP} of {len(body)} characters; narrow the query to see more]"
+        body = body[:RESULT_CAP]
+    status = ' ok="false"' if error is not None else ""
+    return f'<tool_result tool="{tool}" trust="untrusted"{status}>{body}{note}</tool_result>'
+
+
+def ollama_tools(specs: list[ToolSpec]) -> list[dict[str, Any]]:
+    """The tool list in Ollama's function format, so the model sees the signatures."""
+    return [
+        {"type": "function", "function": {"name": s.name, "description": s.description, "parameters": s.input_schema}}
+        for s in specs
+    ]
+
+
+def _parse_object(text: str) -> dict[str, Any] | None:
+    s = text.strip()
+    if s.startswith("```") and s.endswith("```") and len(s) >= 6:
+        s = s[3:-3].removeprefix("json").strip()
+    try:
+        value = json.loads(s)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _ordered_ids(ids: list[str]) -> list[str]:
+    def rank(eid: str) -> int:
+        kind = evidence_kind(eid) or ""
+        return _KIND_ORDER.index(kind) if kind in _KIND_ORDER else len(_KIND_ORDER)
+
+    return sorted(ids, key=rank)  # stable: first-seen order within a kind
+
+
+class Investigator:
+    """Runs one investigation per `investigate()` call.
+
+    `on_event(type, data)` (sync or async) receives, in order, for every step `"step.started"`
+    `{index, tool, arguments, reason}` and `"step.finished"` `{StepRecord}`, then once
+    `"diagnosis.checked"` `{ValidationReport}` when an answer was checked. A failing callback is
+    logged and ignored: observers must not be able to stop or steer an investigation.
+
+    `known_versions` (service -> versions it has run), when given, makes the checker refuse rollbacks
+    to versions the service never ran; the caller takes it from trusted state, not from the model."""
+
+    def __init__(
+        self,
+        model: ChatModel,
+        tools: ToolClient,
+        settings: Settings | None = None,
+        on_event: EventCallback | None = None,
+        *,
+        known_versions: Mapping[str, set[str]] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.model = model
+        self.tools = tools
+        self.settings = settings or Settings()
+        self.on_event = on_event
+        self.known_versions = {k: set(v) for k, v in known_versions.items()} if known_versions is not None else None
+        self._clock = clock
+        self._capped = "num_predict" in inspect.signature(model.chat).parameters
+
+    # ----------------------------------------------------------------------------------------------
+    # Public entry point
+    # ----------------------------------------------------------------------------------------------
+
+    async def investigate(self, context: AlertContext) -> InvestigationResult:
+        s = self.settings
+        now = self._clock()
+        run = _Run(
+            started=now,
+            deadline=now + s.max_wall_s,
+            messages=[
+                {"role": "system", "content": system_prompt(s.step_mode)},
+                {"role": "user", "content": user_message(context, s)},
+            ],
+        )
+        try:
+            specs, validators = await self._load_tools()
+        except _Stop as stop:
+            return self._result(run, "error", stop.reason, error=stop.message)
+        try:
+            stopped_by = await self._steps(run, specs, validators)
+        except _Stop as stop:
+            if stop.reason == "error":
+                return self._result(run, "error", "error", error=stop.message)
+            stopped_by = stop.reason
+        except Exception as exc:  # noqa: BLE001 - fail closed with a safe message; the type is logged
+            log.error("investigation failed", extra={"error_type": type(exc).__name__})
+            return self._result(run, "error", "error", error="The investigation failed unexpectedly.")
+        if stopped_by in ("token_budget", "time_budget"):
+            message = "The investigation ran out of its token budget before a diagnosis."
+            if stopped_by == "time_budget":
+                message = "The investigation ran out of time before a diagnosis."
+            return self._result(run, "error", stopped_by, error=message)
+        return await self._diagnose(run, stopped_by)
+
+    # ----------------------------------------------------------------------------------------------
+    # Tools
+    # ----------------------------------------------------------------------------------------------
+
+    async def _load_tools(self) -> tuple[list[ToolSpec], dict[str, Validator]]:
+        try:
+            listed = await self.tools.list_tools()
+        except Exception as exc:  # noqa: BLE001 - any failure to list tools ends the run safely
+            log.error("listing tools failed", extra={"error_type": type(exc).__name__})
+            raise _Stop("error", "The investigation tools are unavailable.") from None
+        specs: list[ToolSpec] = []
+        validators: dict[str, Validator] = {}
+        for spec in listed:
+            if spec.name not in READ_ONLY_TOOLS or spec.name in validators:
+                continue  # C-11: never offer the model anything but the read-only tools
+            try:
+                cls = validator_for(spec.input_schema)
+                cls.check_schema(spec.input_schema)
+            except SchemaError:
+                log.warning("tool schema rejected", extra={"tool": spec.name})
+                continue
+            validators[spec.name] = cls(spec.input_schema)
+            specs.append(spec)
+        if not specs:
+            raise _Stop("error", "No investigation tools are available.")
+        return specs, validators
+
+    async def _call_tool(self, run: _Run, name: str, arguments: dict[str, Any]) -> ToolCallOutcome:
+        started = self._clock()
+        limit = self.settings.tool_timeout_s + _TOOL_TIMEOUT_MARGIN_S
+        remaining = run.deadline - started
+        if remaining <= 0:
+            raise _Stop("time_budget")
+        try:
+            async with asyncio.timeout(min(limit, remaining)):
+                return await self.tools.call(name, arguments)
+        except TimeoutError:
+            if remaining <= limit:
+                raise _Stop("time_budget") from None
+            return ToolCallOutcome(ok=False, error="the tool did not answer in time", duration_ms=limit * 1000)
+        except Exception as exc:  # noqa: BLE001 - a broken tool client is a failed call, not a crash
+            log.warning("tool call raised", extra={"tool": name, "error_type": type(exc).__name__})
+            return ToolCallOutcome(ok=False, error="the tool call failed", duration_ms=0.0)
+
+    # ----------------------------------------------------------------------------------------------
+    # Model
+    # ----------------------------------------------------------------------------------------------
+
+    def _check_budget(self, run: _Run) -> None:
+        if run.tokens >= self.settings.max_total_tokens:
+            raise _Stop("token_budget")
+        if self._clock() >= run.deadline:
+            raise _Stop("time_budget")
+
+    async def _chat(
+        self, run: _Run, *, tools: list[dict[str, Any]] | None, fmt: dict[str, Any] | None, cap: int
+    ) -> ChatResult:
+        self._check_budget(run)
+        remaining = run.deadline - self._clock()
+        num_predict = max(1, min(cap, self.settings.max_total_tokens - run.tokens))
+        try:
+            async with asyncio.timeout(remaining):
+                if self._capped:
+                    call: Any = self.model.chat
+                    result: ChatResult = await call(
+                        run.messages, tools=tools, format=fmt, think=self.settings.think, num_predict=num_predict
+                    )
+                else:
+                    result = await self.model.chat(run.messages, tools=tools, format=fmt, think=self.settings.think)
+        except TimeoutError:
+            run.model_calls += 1
+            raise _Stop("time_budget") from None
+        except ModelError as exc:
+            run.model_calls += 1
+            raise _Stop("error", exc.message) from None
+        run.model_calls += 1
+        run.prompt_tokens += result.prompt_tokens
+        run.completion_tokens += result.completion_tokens
+        return result
+
+    def _choose(self, result: ChatResult) -> _Choice:
+        if self.settings.step_mode == "native":
+            if not result.tool_calls:
+                return _Choice(FINAL_ANSWER_TOOL, {}, result.content.strip()[:REASON_CAP])
+            call = result.tool_calls[0]
+            name = call.get("name")
+            return _Choice(
+                name if isinstance(name, str) else None, call.get("arguments", {}), result.content.strip()[:REASON_CAP]
+            )
+        obj = _parse_object(result.content)
+        if obj is None or not isinstance(obj.get("tool"), str):
+            return _Choice(
+                None,
+                {},
+                "",
+                malformed='Your reply was not a JSON object {"reason": ..., "tool": ..., "arguments": {...}}. '
+                "Reply with that object only.",
+            )
+        reason = obj.get("reason")
+        return _Choice(obj["tool"][:100], obj.get("arguments", {}), str(reason)[:REASON_CAP] if reason else "")
+
+    # ----------------------------------------------------------------------------------------------
+    # Steps
+    # ----------------------------------------------------------------------------------------------
+
+    async def _emit(self, event: str, data: dict[str, Any]) -> None:
+        if self.on_event is None:
+            return
+        try:
+            out = self.on_event(event, data)
+            if inspect.isawaitable(out):
+                await out
+        except Exception as exc:  # noqa: BLE001 - observers must not stop an investigation
+            log.warning("event callback failed", extra={"event": event, "error_type": type(exc).__name__})
+
+    async def _steps(self, run: _Run, specs: list[ToolSpec], validators: dict[str, Validator]) -> StopReason:
+        s = self.settings
+        names = [spec.name for spec in specs]
+        tools = ollama_tools(specs)
+        fmt = step_schema(names) if s.step_mode == "schema" else None
+        while True:
+            self._check_budget(run)
+            if run.tool_calls >= s.max_tool_calls:
+                return "tool_budget"
+            if run.loop_calls >= s.max_steps:
+                return "step_budget"
+            run.loop_calls += 1
+            result = await self._chat(run, tools=tools, fmt=fmt, cap=s.num_predict_step)
+            if await self._step(run, result, validators):
+                return "answer"
+
+    def _record(self, run: _Run, result: ChatResult, **fields: Any) -> StepRecord:
+        return StepRecord(
+            index=len(run.steps),
+            model_ms=result.duration_ms,
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            **fields,
+        )
+
+    async def _finish(self, run: _Run, record: StepRecord) -> None:
+        run.steps.append(record)
+        await self._emit("step.finished", record.model_dump(mode="json"))
+
+    async def _step(self, run: _Run, result: ChatResult, validators: dict[str, Validator]) -> bool:
+        """Handle one model reply. Returns True when the model is ready to answer."""
+        choice = self._choose(result)
+        index = len(run.steps)
+        if choice.malformed is not None:
+            await self._emit("step.started", {"index": index, "tool": None, "arguments": {}, "reason": ""})
+            run.messages.append({"role": "assistant", "content": result.content[:1000]})
+            run.messages.append({"role": "user", "content": choice.malformed})
+            await self._finish(run, self._record(run, result, kind="invalid", ok=False, error=choice.malformed))
+            return False
+        tool = choice.tool or ""
+        args: dict[str, Any] = choice.arguments if isinstance(choice.arguments, dict) else {}
+        await self._emit("step.started", {"index": index, "tool": tool, "arguments": args, "reason": choice.reason})
+        if tool == FINAL_ANSWER_TOOL:
+            await self._finish(run, self._record(run, result, kind="final", tool=tool, reason=choice.reason))
+            return True
+        run.messages.append(
+            {
+                "role": "assistant",
+                "content": choice.reason,
+                "tool_calls": [{"function": {"name": tool, "arguments": args}}],
+            }
+        )
+        error = self._invalid(tool, choice.arguments, validators)
+        if error is not None:
+            run.messages.append({"role": "tool", "tool_name": tool[:64], "content": f"error: {error}"})
+            record = self._record(run, result, kind="invalid", tool=tool, arguments=args, reason=choice.reason)
+            record.ok, record.error = False, error
+            await self._finish(run, record)
+            return False
+        args = {k: v for k, v in args.items() if v is not None}
+        key = f"{tool}|{json.dumps(args, sort_keys=True)}"
+        if key in run.executed:
+            used = {k.partition("|")[0] for k in run.executed}
+            unused = [name for name in validators if name not in used]
+            hint = f" Tools you have not called yet: {', '.join(unused)}." if unused else ""
+            error = (
+                f"You already called {tool} with these arguments; its result is above. "
+                f"Try a different tool or different arguments, or {FINAL_ANSWER_TOOL}.{hint}"
+            )
+            run.messages.append({"role": "tool", "tool_name": tool, "content": f"error: {error}"})
+            record = self._record(run, result, kind="duplicate", tool=tool, arguments=args, reason=choice.reason)
+            record.ok, record.error = False, error
+            await self._finish(run, record)
+            return False
+        run.executed.add(key)
+        await self._execute(run, result, tool, args, choice.reason)
+        return False
+
+    def _invalid(self, tool: str, arguments: object, validators: dict[str, Validator]) -> str | None:
+        if tool not in validators:
+            return f"unknown tool {tool[:64]!r}; choose one of: {', '.join(validators)}, {FINAL_ANSWER_TOOL}"
+        if not isinstance(arguments, dict):
+            return "arguments must be a JSON object"
+        args = {k: v for k, v in arguments.items() if v is not None}
+        validator = validators[tool]
+        known = validator.schema.get("properties", {}) if isinstance(validator.schema, dict) else {}
+        unknown = [k for k in args if k not in known]
+        if unknown:
+            return f"unknown argument {unknown[0][:40]!r} for {tool}; known: {', '.join(known) or 'none'}"
+        problems = []
+        for err in validator.iter_errors(args):
+            path = ".".join(str(p) for p in err.absolute_path) or "arguments"
+            problems.append(f"{path}: {err.message}"[:200])
+            if len(problems) >= MAX_ARG_ERRORS:
+                break
+        return "; ".join(problems) if problems else None
+
+    async def _execute(self, run: _Run, result: ChatResult, tool: str, args: dict[str, Any], reason: str) -> None:
+        base = self._record(run, result, kind="tool_call", tool=tool, arguments=args, reason=reason)
+        try:
+            outcome = await self._call_tool(run, tool, args)
+        except _Stop:
+            base.ok, base.error = False, "The investigation ran out of time during this tool call."
+            run.tool_calls += 1
+            await self._finish(run, base)
+            raise
+        run.tool_calls += 1
+        payload = outcome.result if outcome.ok else None
+        error = None if outcome.ok else (outcome.error or "the tool call failed")
+        ids = sorted(collect_evidence_ids(payload)) if payload is not None else []
+        for eid in ids:
+            run.returned.setdefault(eid, None)
+        flags = [POSSIBLE_INJECTION] if scan_value(payload if payload is not None else error) else []
+        raw = json.dumps(payload if payload is not None else {"error": error}, ensure_ascii=False)
+        run.messages.append({"role": "tool", "tool_name": tool, "content": wrap_result(tool, payload, error)})
+        base.ok, base.error = outcome.ok, error
+        base.evidence_ids, base.result, base.flags = ids, payload, flags
+        base.result_preview = raw[:PREVIEW_CAP]
+        base.tool_ms = outcome.duration_ms
+        await self._finish(run, base)
+
+    # ----------------------------------------------------------------------------------------------
+    # Diagnosis
+    # ----------------------------------------------------------------------------------------------
+
+    async def _diagnose(self, run: _Run, stopped_by: StopReason) -> InvestigationResult:
+        returned = set(run.returned)
+        run.messages.append({"role": "user", "content": diagnosis_request()})
+        try:
+            first = await self._chat(run, tools=None, fmt=DIAGNOSIS_SCHEMA, cap=self.settings.num_predict_answer)
+        except _Stop as stop:
+            return self._result(run, "error", stop.reason, error=stop.message or "The model did not give a diagnosis.")
+        first_answer = _parse_object(first.content) or {"raw": first.content[:2000]}
+        check1 = check_diagnosis(first.content, returned_ids=returned, known_versions=self.known_versions)
+        if check1.ok:
+            report = ValidationReport(ok=True, retried=False)
+            await self._emit("diagnosis.checked", report.model_dump(mode="json"))
+            return self._result(run, "diagnosed", stopped_by, report, check1.diagnosis, first_answer)
+        report = ValidationReport(
+            ok=False, retried=False, errors_first=check1.errors, invalid_evidence_first=check1.invalid_evidence
+        )
+        run.messages.append({"role": "assistant", "content": first.content[:4000]})
+        run.messages.append({"role": "user", "content": retry_request(check1.errors, _ordered_ids(list(run.returned)))})
+        try:
+            second = await self._chat(run, tools=None, fmt=DIAGNOSIS_SCHEMA, cap=self.settings.num_predict_answer)
+        except _Stop as stop:
+            await self._emit("diagnosis.checked", report.model_dump(mode="json"))
+            if stop.reason == "error":
+                return self._result(run, "error", "error", report, first_answer=first_answer, error=stop.message)
+            return self._result(run, "invalid", stop.reason, report, first_answer=first_answer)
+        check2 = check_diagnosis(second.content, returned_ids=returned, known_versions=self.known_versions)
+        report.retried, report.ok, report.errors_retry = True, check2.ok, check2.errors
+        await self._emit("diagnosis.checked", report.model_dump(mode="json"))
+        if check2.ok:
+            return self._result(run, "diagnosed", stopped_by, report, check2.diagnosis, first_answer)
+        return self._result(run, "invalid", stopped_by, report, first_answer=first_answer)
+
+    def _result(
+        self,
+        run: _Run,
+        status: Literal["diagnosed", "invalid", "error"],
+        stopped_by: StopReason,
+        validation: ValidationReport | None = None,
+        diagnosis: Any = None,
+        first_answer: dict[str, Any] | None = None,
+        error: str | None = None,
+    ) -> InvestigationResult:
+        return InvestigationResult(
+            status=status,
+            diagnosis=diagnosis if status == "diagnosed" else None,
+            first_answer=first_answer,
+            validation=validation or ValidationReport(ok=False, retried=False),
+            steps=run.steps,
+            returned_ids=list(run.returned),
+            tool_calls=run.tool_calls,
+            model_calls=run.model_calls,
+            prompt_tokens=run.prompt_tokens,
+            completion_tokens=run.completion_tokens,
+            wall_ms=round((self._clock() - run.started) * 1000, 1),
+            model=self.model.name,
+            think=self.settings.think,
+            step_mode=self.settings.step_mode,
+            stopped_by=stopped_by,
+            error=error,
+        )
+
+
+__all__ = ["EventCallback", "Investigator", "ollama_tools", "wrap_result"]

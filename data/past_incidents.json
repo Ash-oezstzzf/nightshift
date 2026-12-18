@@ -1,0 +1,186 @@
+[
+  {
+    "slug": "pm-001",
+    "title": "Checkout errors after an order-total refactor",
+    "date": "2026-02-11",
+    "services": [
+      "checkout",
+      "api-gateway"
+    ],
+    "category": "bad_deploy",
+    "summary": "Checkout error rate jumped to about 30% one minute after a release. ERROR logs showed an unhandled TypeError in the order total code naming the new release. The gateway showed a small error rate on the checkout route.",
+    "resolution": "Rolled checkout back to the previous version; errors stopped within two minutes. Added a test for orders with no discount."
+  },
+  {
+    "slug": "pm-002",
+    "title": "Checkout errors that were not the deploy",
+    "date": "2026-03-04",
+    "services": [
+      "checkout",
+      "payments"
+    ],
+    "category": "dependency_timeout",
+    "summary": "Checkout errors and latency rose a few minutes after a checkout release, so the release was suspected first. Checkout logs had no exceptions of their own; payments logged provider timeouts after 5000ms and traces showed slow payment-provider charge spans.",
+    "resolution": "Rolling back checkout did not help. Switching payments to the fallback provider stopped the errors. Lesson: confirm the failing service's own logs before blaming a deploy."
+  },
+  {
+    "slug": "pm-003",
+    "title": "Payment provider outage during a sale",
+    "date": "2026-03-28",
+    "services": [
+      "payments",
+      "checkout"
+    ],
+    "category": "dependency_timeout",
+    "summary": "About 40% of card charges timed out at the provider. payments p99 sat at the 5000 ms timeout and checkout errors rose. Nothing had changed on our side.",
+    "resolution": "Turned on payment_provider_fallback for payments. Errors cleared at once; the flag stayed on until the provider confirmed recovery."
+  },
+  {
+    "slug": "pm-004",
+    "title": "Catalog slow after a release with a new product query",
+    "date": "2026-04-15",
+    "services": [
+      "catalog",
+      "postgres"
+    ],
+    "category": "slow_query",
+    "summary": "Postgres p99 rose eightfold and catalog latency followed. Postgres WARN lines reported slow queries from catalog with a seq scan on products. Catalog pool use climbed to nearly 90%.",
+    "resolution": "Rolled catalog back to the previous version; postgres latency recovered within minutes. The query got an index before the next release."
+  },
+  {
+    "slug": "pm-005",
+    "title": "Catalog latency from a cache outage, not a query",
+    "date": "2026-05-02",
+    "services": [
+      "catalog",
+      "cart",
+      "redis",
+      "postgres"
+    ],
+    "category": "cache_outage",
+    "summary": "Catalog and cart latency alerts fired together and postgres got busier, which looked like a slow query. There was no slow-query warning; every redis caller logged connection refused and redis error rate was near 100%.",
+    "resolution": "Restarted redis. Catalog and cart latency recovered immediately. Lesson: several callers slowing at once points to what they share."
+  },
+  {
+    "slug": "pm-006",
+    "title": "Cart connection pool leak",
+    "date": "2026-05-20",
+    "services": [
+      "cart"
+    ],
+    "category": "pool_exhaustion",
+    "summary": "Cart pool use climbed for about fifteen minutes with no change event, then cart logged timeouts waiting for a database connection and errors rose. Postgres was healthy.",
+    "resolution": "Restarted cart, which released the leaked connections. The leak on an error path was fixed the next day."
+  },
+  {
+    "slug": "pm-007",
+    "title": "Redis stopped accepting connections",
+    "date": "2026-06-09",
+    "services": [
+      "redis",
+      "auth",
+      "search"
+    ],
+    "category": "cache_outage",
+    "summary": "Redis error rate went to nearly 100% and its request rate fell to almost zero. Auth and search fell back to the database and slowed down; error rates stayed small. Postgres request rate tripled.",
+    "resolution": "Restarted redis. Added a readiness alert on redis itself."
+  },
+  {
+    "slug": "pm-008",
+    "title": "Orders backlog from a crashing worker release",
+    "date": "2026-06-30",
+    "services": [
+      "orders-worker",
+      "orders-queue"
+    ],
+    "category": "crash_loop",
+    "summary": "After an orders-worker minor release the worker restarted two or three times a minute, logging 'worker exited with code 1' then 'starting orders-worker'. The orders queue grew every minute; checkout kept accepting orders.",
+    "resolution": "Rolled orders-worker back to the previous version; the queue drained in a few minutes. Restarting first did not help."
+  },
+  {
+    "slug": "pm-009",
+    "title": "Orders backlog that was a pool leak",
+    "date": "2026-07-14",
+    "services": [
+      "orders-worker",
+      "orders-queue"
+    ],
+    "category": "pool_exhaustion",
+    "summary": "The orders queue backed up and a worker deploy from the same morning was suspected. The worker was not restarting; its pool was full and it logged timeouts waiting for a database connection.",
+    "resolution": "Rolling back did not help. Restarting orders-worker released the connections and the queue drained. Lesson: no restarts means no crash loop."
+  },
+  {
+    "slug": "pm-010",
+    "title": "New pricing engine broke product pages",
+    "date": "2026-08-03",
+    "services": [
+      "catalog",
+      "api-gateway",
+      "web"
+    ],
+    "category": "bad_flag",
+    "summary": "Someone turned new_pricing_engine on and catalog errors jumped to about 30%. Catalog logged 'new_pricing_engine code path failed' with negative prices after discount. No catalog deploy that day.",
+    "resolution": "Set new_pricing_engine back to off on catalog. Errors stopped. The feature returned later behind a percentage rollout."
+  },
+  {
+    "slug": "pm-011",
+    "title": "Search errors after a flag flip that was a traffic spike",
+    "date": "2026-08-22",
+    "services": [
+      "search",
+      "api-gateway"
+    ],
+    "category": "traffic_spike",
+    "summary": "Search route errors started minutes after search_typo_tolerance was toggled, so the flag was blamed. The errors were 429s from the gateway: search traffic was four times normal after a newsletter and the gateway rate-limited the route.",
+    "resolution": "Flipping the flag back changed nothing. Scaling search from 2 to 6 replicas cleared the rate limiting."
+  },
+  {
+    "slug": "pm-012",
+    "title": "Checkout rate-limited during a flash sale",
+    "date": "2026-09-12",
+    "services": [
+      "checkout",
+      "api-gateway",
+      "web"
+    ],
+    "category": "traffic_spike",
+    "summary": "Traffic at web, the gateway and checkout rose about fourfold. The gateway logged 'rate limit exceeded for route POST /api/checkout returning 429' and its error rate passed 10%. Checkout latency and pool use rose; its own errors stayed low.",
+    "resolution": "Scaled checkout from 3 to 9 replicas (3 x 4 x 0.75). The 429s stopped."
+  },
+  {
+    "slug": "pm-013",
+    "title": "Auth errors after a session refactor",
+    "date": "2026-10-06",
+    "services": [
+      "auth",
+      "api-gateway"
+    ],
+    "category": "bad_deploy",
+    "summary": "Sign-in failures rose to about a quarter of requests right after an auth deploy. Auth logs showed a ValueError about token expiry naming the new release.",
+    "resolution": "Rolled auth back to the previous version. Sign-ins recovered at once."
+  },
+  {
+    "slug": "pm-014",
+    "title": "Payments errors blamed on the provider, caused by a deploy",
+    "date": "2026-10-27",
+    "services": [
+      "payments",
+      "checkout"
+    ],
+    "category": "bad_deploy",
+    "summary": "Payments errors rose and the provider was suspected because of an earlier provider incident. Payments latency was normal, not near the timeout, and its logs showed a KeyError naming a new payments release.",
+    "resolution": "Turning on the fallback provider did not help. Rolling payments back to the previous version fixed it. Lesson: provider timeouts show up as latency near 5000 ms."
+  },
+  {
+    "slug": "pm-015",
+    "title": "Auth sign-in timeouts blamed on a config change",
+    "date": "2026-11-18",
+    "services": [
+      "auth",
+      "api-gateway"
+    ],
+    "category": "pool_exhaustion",
+    "summary": "Sign-ins started timing out minutes after a config change to auth's keep-alive setting, so the change was reverted first. Auth pool use had been climbing steadily for twenty minutes before the change, and auth logged 'pool near limit' and then timeouts waiting for a database connection.",
+    "resolution": "Reverting the config did nothing. Restarting auth released the leaked connections; the leak was in the password reset path. Lesson: check when the metric started to move, not only when the alert fired."
+  }
+]

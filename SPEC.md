@@ -652,8 +652,8 @@ non-recovery), tools and evidence IDs (grammar, no future data, caps), MCP parit
 HTTP), the agent loop with `FakeChat` (all budgets, duplicates, invalid arguments, made-up evidence
 corrected once, second failure invalid, injection text kept inside delimiters and flagged), checker,
 executor gating, verification, postmortem timeline, API (httpx `ASGITransport` with
-`base_url="http://127.0.0.1"`, or `TestClient(app, base_url="http://127.0.0.1")` so MCP's host check
-passes; SSE order; state machine and 409s), **security controls** (every role on every route, CSRF,
+`base_url="https://127.0.0.1"`, or `TestClient(app, base_url="https://127.0.0.1")` so Secure cookies
+round-trip and MCP's host check passes; SSE order; state machine and 409s), **security controls** (every role on every route, CSRF,
 session expiry, rotation and logout, login throttling and the generic message, rate limits, body limit
 and content type, strict validation, security headers and CSP, error envelope without internals,
 audit chain written for every security event and tamper detection, MCP key auth, budgets), scorer and
