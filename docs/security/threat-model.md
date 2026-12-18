@@ -163,7 +163,7 @@ Likelihood and impact are rated high (H), medium (M) or low (L) before controls.
 | T-50 | **Memory or context poisoning across runs** | ASI06 | No agent memory between investigations; each starts with a fresh conversation; past incidents are a fixed file | tests/agent/test_loop.py |
 | T-51 | **Overwhelming or manipulating the person in the loop** | ASI09 | One decision per incident; the confirm dialog names action, target and params; evidence, validation, confidence and injection flags sit next to the buttons; model text is labelled as written by the agent; nothing is approved by default or on a timer | web e2e approval flow |
 | T-52 | **Unexpected code execution** through model output | ASI05 | No code-running tools; model output is parsed as JSON only, never evaluated | tests/agent/test_checker.py |
-| T-53 | **Untraceable agent behaviour** | ASI08 (traceability), T-13 | Every step, argument, result size, token count and decision is an event; approvals and executions are audited; replays keep full runs | tests/api/test_events.py |
+| T-53 | **Untraceable agent behaviour** | A09:2025; repudiation and untraceability in OWASP's Agentic AI Threats and Mitigations | Every step, argument, result size, token count and decision is an event; approvals and executions are audited; replays keep full runs | tests/api/test_events.py |
 | T-54 | **Inter-agent and rogue agents** | ASI07, ASI10 | Not applicable: one agent, in-process MCP client; external MCP clients can only read | n/a |
 | T-55 | **Dishonest evaluation**: tuning on test data, answers leaking into tools | (A8) | Truth hidden from tools (C-21); held-out split; prompts tuned on the dev split only; reports written by code from measured runs | tests/evals/, tests/tools/ |
 
