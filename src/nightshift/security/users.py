@@ -205,8 +205,19 @@ class UserStore:
             self._replace(user)
             return user
 
-    def disable(self, username: str) -> User:
+    def set_disabled(self, username: str, disabled: bool) -> User:
         with self._writing():
-            user = self._existing(username).model_copy(update={"disabled": True})
+            user = self._existing(username).model_copy(update={"disabled": disabled})
+            self._replace(user)
+            return user
+
+    def disable(self, username: str) -> User:
+        return self.set_disabled(username, True)
+
+    def set_role(self, username: str, role: str) -> User:
+        """Change the role. Running sessions end at their next request, so nobody keeps an old role."""
+        checked_role = _check_role(role)
+        with self._writing():
+            user = self._existing(username).model_copy(update={"role": checked_role})
             self._replace(user)
             return user

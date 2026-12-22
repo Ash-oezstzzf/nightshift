@@ -1,7 +1,8 @@
 name: Security
 
-# Static analysis, secret and dependency scans, and an SBOM. Scanner binaries are pinned by version
-# and SHA-256, so a changed release file stops the job.
+# Static analysis, secret, dependency and licence scans, SBOMs, and the container: build, image and
+# configuration scans, and an OWASP ZAP baseline against the running container. Scanner binaries are
+# pinned by version and SHA-256, so a changed release file stops the job.
 on:
   push:
     branches: [main]
@@ -65,10 +66,91 @@ jobs:
       - name: Trivy (packages and misconfiguration)
         if: always()
         run: trivy fs --scanners vuln,misconfig --severity MEDIUM,HIGH,CRITICAL --exit-code 1 .
+      - name: Licences (permissive OSI licences and MPL-2.0 only)
+        if: always()
+        run: python scripts/security/licences.py
       - name: Python SBOM
         run: python -m cyclonedx_py requirements requirements/runtime.txt -o sbom-python.cdx.json
+      - name: npm SBOM
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/cyclonedx-npm --package-lock-only --omit dev --output-reproducible --output-file ../sbom-npm.cdx.json
+        working-directory: web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: sbom-*.cdx.json
+          retention-days: 30
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: nightshift:ci
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch Trivy and check its hash
+        run: |
+          mkdir -p "$RUNNER_TEMP/scan" "$RUNNER_TEMP/reports" && cd "$RUNNER_TEMP/scan"
+          curl -fsSLo trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          echo "$RUNNER_TEMP/scan" >> "$GITHUB_PATH"
+      - name: The compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose --profile setup config --quiet
+          rm .env
+      - name: Dockerfile and configuration (HIGH or CRITICAL fails)
+        run: trivy config --severity HIGH,CRITICAL --exit-code 1 .
+      - name: Build
+        run: docker build --tag "$IMAGE" .
+      - name: Image, every finding (report only)
+        run: trivy image --format json --output "$RUNNER_TEMP/reports/trivy-image.json" "$IMAGE"
+      - name: Image (HIGH or CRITICAL with a fix fails)
+        # A base image always carries some findings its distribution has not fixed yet. They are in the
+        # report above; failing on them would block every change without anything to update.
+        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+      - name: Start it the way compose.yaml does, without a model
+        run: |
+          docker run --detach --name nightshift --init --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 256 --memory 1g \
+            --env OLLAMA_URL=http://127.0.0.1:9 --publish 127.0.0.1:8000:8000 "$IMAGE"
+          for _ in $(seq 60); do
+            state=$(docker inspect --format '{{.State.Health.Status}}' nightshift)
+            [ "$state" = healthy ] && break
+            sleep 2
+          done
+          [ "$state" = healthy ]
+      - name: It runs without root and cannot change its own files
+        run: |
+          [ "$(docker exec nightshift id -u)" = 10001 ]
+          [ -z "$(docker exec nightshift find /app /opt/venv -writable -not -type l)" ]
+          docker exec nightshift python -m nightshift.security audit verify
+          curl -fsS http://127.0.0.1:8000/api/v1/ready
+          curl -fsS --output /dev/null http://127.0.0.1:8000/
+      - name: OWASP ZAP baseline
+        # The scan fails on every warning that .github/zap-baseline.conf does not list with a reason.
+        run: |
+          mkdir -m 777 "$RUNNER_TEMP/zap"
+          cp .github/zap-baseline.conf "$RUNNER_TEMP/zap/"
+          docker run --rm --network host --volume "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://127.0.0.1:8000 -c zap-baseline.conf -J zap.json -r zap.html -w zap.md
+      - name: It stops cleanly
+        run: |
+          docker stop --time 20 nightshift
+          docker logs nightshift 2>&1 | grep -q '"message": "api stopped"'
+      - name: Collect the reports
+        if: always()
+        run: |
+          docker logs nightshift > "$RUNNER_TEMP/reports/nightshift.log" 2>&1 || true
+          cp "$RUNNER_TEMP"/zap/zap.* "$RUNNER_TEMP/reports/" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: container-reports
+          path: ${{ runner.temp }}/reports
           retention-days: 30

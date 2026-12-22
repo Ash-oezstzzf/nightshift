@@ -11,9 +11,9 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | Level | met | not met | accepted risk | not applicable | total |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 38 | 6 | 6 | 20 | 70 |
-| 2 | 77 | 15 | 11 | 80 | 183 |
-| 1 and 2 | 115 | 21 | 17 | 100 | 253 |
+| 1 | 40 | 4 | 6 | 20 | 70 |
+| 2 | 85 | 7 | 11 | 80 | 183 |
+| 1 and 2 | 125 | 11 | 17 | 100 | 253 |
 
 ## V1 Encoding and sanitization
 
@@ -161,7 +161,7 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
 | 7.1.1 | 2 | Document session timeouts | met | `SPEC.md:691` |
-| 7.1.2 | 2 | Document the number of parallel sessions | not met | The limit of 20 exists only in code: `src/nightshift/security/sessions.py:54` |
+| 7.1.2 | 2 | Document the number of parallel sessions | met | [Data and keys](data-and-keys.md), section Sessions |
 | 7.1.3 | 2 | Document federated sessions | not applicable | No identity provider or federation |
 | 7.2.1 | 1 | Check sessions on the server | met | `src/nightshift/security/sessions.py:93` |
 | 7.2.2 | 1 | Dynamic tokens, not static keys | met | `tests/security/test_sessions.py::test_c05_ids_are_random_and_only_hashes_are_kept` |
@@ -241,8 +241,8 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
-| 11.1.1 | 2 | Written key management policy | not met | None; MCP key rotation is only described as CLI commands |
-| 11.1.2 | 2 | Inventory of keys and algorithms | not met | None; algorithms are named in the threat model (C-01, C-05, C-09) |
+| 11.1.1 | 2 | Written key management policy | met | [Data and keys](data-and-keys.md), section Keys and algorithms |
+| 11.1.2 | 2 | Inventory of keys and algorithms | met | [Data and keys](data-and-keys.md), section Keys and algorithms |
 | 11.2.1 | 2 | Proven cryptographic libraries | met | Standard library only: `src/nightshift/security/passwords.py:51`, `src/nightshift/security/audit.py:50` |
 | 11.2.2 | 2 | Algorithms can be replaced | met | The cost is stored with each hash: `src/nightshift/security/passwords.py:71`; old hashes are not upgraded at sign-in |
 | 11.2.3 | 2 | At least 128 bits of security | met | SHA-256, 256-bit session IDs: `src/nightshift/security/audit.py:50` |
@@ -292,12 +292,12 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
-| 14.1.1 | 2 | Classify sensitive data | not met | The threat model lists assets but no protection levels |
-| 14.1.2 | 2 | Document protection per level | not met | No retention or level rules |
+| 14.1.1 | 2 | Classify sensitive data | met | [Data and keys](data-and-keys.md), first table |
+| 14.1.2 | 2 | Document protection per level | met | [Data and keys](data-and-keys.md), first table |
 | 14.2.1 | 1 | No sensitive data in URLs | met | Tokens travel in a cookie, a header or the body; an MCP key in the query gave 401 |
 | 14.2.2 | 2 | Sensitive data not cached on the way | met | `src/nightshift/security/middleware.py:144` |
 | 14.2.3 | 2 | No sensitive data to third parties | met | Local model only; no trackers in the server |
-| 14.2.4 | 2 | Controls per data level | not met | Depends on 14.1.2 |
+| 14.2.4 | 2 | Controls per data level | met | [Data and keys](data-and-keys.md): each level names its controls and which are built in |
 | 14.3.1 | 1 | Browser data cleared at sign-out | not met | Not verified: `web/` was still being built by another agent during this review |
 | 14.3.2 | 2 | Anti-caching headers | met | `tests/security/test_headers.py::test_c15_json_gets_api_csp_and_no_store` |
 | 14.3.3 | 2 | No sensitive data in browser storage | not met | Not verified: `web/` was still being built by another agent during this review |
@@ -306,10 +306,10 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
-| 15.1.1 | 1 | Document time limits for updating components | not met | `SECURITY.md` gives 30 days for reported issues only, not for dependencies |
+| 15.1.1 | 1 | Document time limits for updating components | met | [Data and keys](data-and-keys.md), section Updating dependencies |
 | 15.1.2 | 2 | Inventory of components | met | `.github/workflows/security.yml:68`; hashed lock files in `requirements/` |
 | 15.1.3 | 2 | Document expensive functions | met | Budgets in `src/nightshift/config.py:80` and `SPEC.md`; the scanner cost was not known (QA-01) |
-| 15.2.1 | 1 | No component past its update limit | not met | No limit is documented (15.1.1) and no scan was run in this review |
+| 15.2.1 | 1 | No component past its update limit | met | No known vulnerability in either lockfile: [scan-results.md](scan-results.md) |
 | 15.2.2 | 2 | Defend against expensive functions | met | `tests/security/adversarial/test_agent_safety.py::test_scanner_is_fast_on_short_hostile_text`; `tests/security/adversarial/test_http.py::test_a_body_that_never_finishes_is_given_up` |
 | 15.2.3 | 2 | No test or sample code in production | met | `tests/security/test_context.py::test_c03_dev_users_refused_in_production` |
 | 15.3.1 | 1 | Return only needed fields | met | `src/nightshift/api/routes.py:219` |
@@ -324,10 +324,10 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
-| 16.1.1 | 2 | Log inventory with retention | not met | Events are listed in `SPEC.md` section 15, but no retention or access rules |
+| 16.1.1 | 2 | Log inventory with retention | met | [Data and keys](data-and-keys.md), section Logs |
 | 16.2.1 | 2 | Who, what, when and where in each entry | met | `tests/security/test_audit.py::test_c10_entry_fields_and_request_id_default` |
 | 16.2.2 | 2 | UTC timestamps | met | `src/nightshift/security/audit.py:131` |
-| 16.2.3 | 2 | Logs go to documented places only | not met | Depends on 16.1.1 |
+| 16.2.3 | 2 | Logs go to documented places only | met | [Data and keys](data-and-keys.md), section Logs |
 | 16.2.4 | 2 | Machine-readable logs | met | `src/nightshift/security/logging.py:89` |
 | 16.2.5 | 2 | Secrets kept out of logs | met | `tests/security/test_audit.py::test_c10_details_never_hold_secrets`; the session cookie was not in the server log of the socket test |
 | 16.3.1 | 2 | Log every sign-in attempt | met | `src/nightshift/security/routes.py:83` |

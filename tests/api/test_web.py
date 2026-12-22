@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from starlette.types import Message
 
-from nightshift.api.web import LONG_CACHE, NO_CACHE, safe_relative
+from nightshift.api.web import HASHED_ASSET_RE, LONG_CACHE, NO_CACHE, safe_relative
 from nightshift.security.middleware import HTML_CSP
 from tests.api.conftest import Api, ApiFactory
 
@@ -149,3 +149,18 @@ async def test_no_web_when_disabled_or_missing(make_api: ApiFactory, dist: Path,
 async def test_fallback_when_index_deleted(web: Api, dist: Path) -> None:
     (dist / "index.html").unlink()
     assert (await web.anonymous().get("/dashboard")).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("name", "hashed"),
+    [
+        ("chunk-BNwS_zs6.js", True),
+        ("chunk-v-uXt7sB.js", True),
+        ("main-74X4VOLD.js", True),
+        ("chunk-short.js", False),
+        ("my-chunk-abcdefgh.js", False),
+        ("main-dashboard.js", False),
+    ],
+)
+def test_which_names_get_the_long_cache(name: str, hashed: bool) -> None:
+    assert bool(HASHED_ASSET_RE.search(name)) is hashed

@@ -1,0 +1,40 @@
+# Weekly update proposals. Each one runs the Tests and Security workflows before anybody merges it.
+# The cooldown leaves time for a bad release to be found and withdrawn; security updates ignore it.
+version: 2
+updates:
+  # pyproject.toml and requirements/*.txt. The lockfiles are made by scripts/lock.py: when a proposal
+  # changes only one of them, run `python scripts/lock.py --upgrade` on its branch instead.
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      python-minor:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      angular:
+        patterns: ['@angular/*', angular-eslint]
+      npm-minor:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # Base images in the Dockerfile and the Ollama image in compose.yaml.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

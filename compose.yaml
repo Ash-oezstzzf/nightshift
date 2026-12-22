@@ -1,0 +1,89 @@
+# Nightshift and a local model server. Ports are published on 127.0.0.1 only: for anyone else, put a
+# reverse proxy with TLS in front (docs/operations/runbook.md).
+#
+#   cp .env.example .env
+#   docker compose --profile setup run --rm pull-model     # once: downloads the model
+#   docker compose run --rm --no-deps nightshift python -m nightshift.security users add <name> --role approver
+#   docker compose up --detach --build
+
+name: nightshift
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  nightshift:
+    <<: *hardening
+    build: .
+    image: nightshift:0.1.0
+    restart: unless-stopped
+    user: "10001:10001"
+    init: true
+    env_file: .env
+    environment:
+      # Fixed by this file, whatever .env says.
+      NIGHTSHIFT_HOST: 0.0.0.0
+      NIGHTSHIFT_PORT: "8000"
+      NIGHTSHIFT_USERS_FILE: /var/lib/nightshift/users.json
+      NIGHTSHIFT_MCP_KEYS_FILE: /var/lib/nightshift/mcp-keys.json
+      NIGHTSHIFT_AUDIT_LOG: /var/lib/nightshift/audit.jsonl
+      OLLAMA_URL: http://ollama:11434
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["state:/var/lib/nightshift"]
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
+    networks: [front, model]
+    depends_on:
+      ollama: { condition: service_started }
+    pids_limit: 256
+    mem_limit: 1g
+    # Longer than the application's own 10 seconds for a graceful shutdown.
+    stop_grace_period: 20s
+
+  # Ollama has no authentication. It has no published port and sits on a network without a way out, so
+  # only the nightshift container can reach it. It runs on the CPU unless you add a GPU:
+  #   deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
+  ollama:
+    <<: *hardening
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    restart: unless-stopped
+    volumes: ["models:/root/.ollama"]
+    tmpfs: ["/tmp"]
+    networks: [model]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # Runs only when asked for. The one container that needs the internet for the model download.
+  pull-model:
+    <<: *hardening
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    profiles: [setup]
+    environment:
+      NIGHTSHIFT_MODEL: ${NIGHTSHIFT_MODEL:-qwen3:4b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        for _ in $$(seq 30); do ollama list > /dev/null 2>&1 && break; sleep 1; done
+        ollama pull "$$NIGHTSHIFT_MODEL"
+    volumes: ["models:/root/.ollama"]
+    tmpfs: ["/tmp"]
+    networks: [download]
+
+networks:
+  front:
+  model:
+    internal: true
+  download:
+
+volumes:
+  state:
+  models:

@@ -207,7 +207,7 @@ could hide a real error message from the investigation, and the approver sees th
 | C-21 | Scenario answers never leave the evaluator: `Scenario.public()` in the API; tools read telemetry only | be-api, be-sim | api/, tools/ |
 | C-22 | Budgets and timeouts: tool calls, steps, tokens, wall time, output caps, one investigation at a time, hourly limit, model timeouts | be-agent, be-api | agent/loop.py, agent/llm.py, api/ |
 | C-23 | Hardened container: non-root, read-only root file system, capabilities dropped, no-new-privileges, ports on 127.0.0.1, image pinned by digest | be-platform | Dockerfile, compose.yaml |
-| C-24 | Supply chain: lockfiles with hashes, actions pinned by SHA, pip-audit, npm audit, OSV-Scanner, gitleaks, Trivy, SBOM, Dependabot | be-platform | .github/, requirements*.lock |
+| C-24 | Supply chain: lockfiles with hashes, actions pinned by SHA, pip-audit, npm audit, OSV-Scanner, gitleaks, Trivy, SBOM, Dependabot | be-platform | .github/, requirements/*.txt, web/package-lock.json |
 | C-25 | Untrusted-data handling in prompts: delimiters, escaping, size caps, a safety rule in the system prompt | be-agent | agent/loop.py, agent/prompts.py |
 | C-26 | Injection flags on steps, shown to the approver and listed in the postmortem | be-agent, ui team | agent/injection.py, web/ |
 | C-27 | Schema-forced answers checked in code: evidence must have been returned; one corrective retry; otherwise no fix | be-agent | agent/checker.py, agent/loop.py |

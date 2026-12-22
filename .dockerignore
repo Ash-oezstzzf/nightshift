@@ -1,0 +1,28 @@
+# Allow-list: everything is left out unless the Dockerfile copies it, so a stray .env, a users file or
+# an audit log can never enter the build context.
+*
+
+!LICENSE
+!requirements/runtime.txt
+!scripts/container_health.py
+!src/nightshift
+!runbooks
+!data
+!scenarios
+
+!web
+web/node_modules
+web/dist
+web/dist-*
+web/.angular
+web/coverage
+web/e2e
+web/screenshots
+web/test-results
+web/playwright-report
+
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+**/*.log

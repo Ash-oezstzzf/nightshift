@@ -13,8 +13,8 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Iterable
-from contextlib import AsyncExitStack
+from collections.abc import AsyncIterator, Iterable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit
@@ -67,42 +67,40 @@ class MCPToolClient:
         self._api_key = api_key
         self._allowed = frozenset(allowed_tools)
         self._transport = http_transport  # tests mount an ASGI app here; production uses the network
-        self._stack: AsyncExitStack | None = None
+        self._connection: AbstractAsyncContextManager[Client] | None = None
         self._client: Client | None = None
 
+    @asynccontextmanager
+    async def _connect(self) -> AsyncIterator[Client]:
+        """Nested `async with`, not an `AsyncExitStack`: when an investigation is cancelled, the SDK (2.4) can
+        raise an exception whose context chain is a loop, and the stack would follow that loop for ever,
+        blocking the whole service."""
+        timeout = self.settings.tool_timeout_s
+        if not isinstance(self._target, str):
+            async with Client(self._target, read_timeout_seconds=timeout) as client:
+                yield client
+            return
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        async with (
+            httpx2.AsyncClient(
+                headers=headers, transport=self._transport, timeout=timeout, trust_env=False, follow_redirects=False
+            ) as http,
+            Client(streamable_http_client(self._target, http_client=http), read_timeout_seconds=timeout) as client,
+        ):
+            yield client
+
     async def __aenter__(self) -> MCPToolClient:
-        stack = AsyncExitStack()
-        try:
-            if isinstance(self._target, str):
-                headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
-                http = await stack.enter_async_context(
-                    httpx2.AsyncClient(
-                        headers=headers,
-                        transport=self._transport,
-                        timeout=self.settings.tool_timeout_s,
-                        trust_env=False,
-                        follow_redirects=False,
-                    )
-                )
-                client = Client(
-                    streamable_http_client(self._target, http_client=http),
-                    read_timeout_seconds=self.settings.tool_timeout_s,
-                )
-            else:
-                client = Client(self._target, read_timeout_seconds=self.settings.tool_timeout_s)
-            self._client = await stack.enter_async_context(client)
-        except BaseException:
-            await stack.aclose()
-            raise
-        self._stack = stack
+        connection = self._connect()
+        self._client = await connection.__aenter__()
+        self._connection = connection
         return self
 
     async def __aexit__(
         self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
     ) -> None:
-        stack, self._stack, self._client = self._stack, None, None
-        if stack is not None:
-            await stack.aclose()
+        connection, self._connection, self._client = self._connection, None, None
+        if connection is not None:
+            await connection.__aexit__(exc_type, exc, tb)
 
     def _require(self) -> Client:
         if self._client is None:

@@ -1,5 +1,5 @@
-"""C-09, C-18, SPEC section 8: /mcp exists only when a key does, answers 401 without one, and serves the
-nine read-only tools to `MCPToolClient` with a bearer key, over the same shop as the API."""
+"""C-09, C-18, SPEC section 8: /mcp answers 401 without a valid key, and serves the nine read-only tools
+to `MCPToolClient` with a bearer key, over the same shop as the API."""
 
 from __future__ import annotations
 
@@ -23,12 +23,17 @@ async def with_key(make_api: ApiFactory, tmp_path: Path, **overrides: Any) -> tu
     return await make_api(mcp_keys_file=path, **overrides), key
 
 
-async def test_absent_without_keys(api: Api) -> None:
-    client = api.anonymous()
-    assert api.app.state.mcp_mounted is False
-    assert not [r for r in api.app.routes if getattr(r, "path", "").startswith("/mcp")]
-    r = await client.post("/mcp/", json=INIT, headers={**HEADERS, "Authorization": "Bearer nsk_whatever"})
-    assert r.status_code == 401  # the key middleware answers first; there is nothing behind it
+async def test_nobody_gets_in_while_no_key_exists(api: Api) -> None:
+    r = await api.anonymous().post("/mcp/", json=INIT, headers={**HEADERS, "Authorization": "Bearer nsk_whatever"})
+    assert r.status_code == 401
+
+
+async def test_the_first_key_works_without_a_restart(make_api: ApiFactory, tmp_path: Path) -> None:
+    path = tmp_path / "mcp-keys.json"
+    api = await make_api(mcp_keys_file=path)
+    key = KeyStore(path).add("added-later")  # another process: the command line tool
+    r = await api.anonymous().post("/mcp/", json=INIT, headers={**HEADERS, "Authorization": f"Bearer {key}"})
+    assert r.status_code == 200, r.text
 
 
 async def test_c09_needs_a_valid_key(make_api: ApiFactory, tmp_path: Path) -> None:

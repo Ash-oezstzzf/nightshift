@@ -54,6 +54,10 @@ def _parser() -> argparse.ArgumentParser:
     users.add_parser("list", help="list users")
     disable = users.add_parser("disable", help="disable a user")
     disable.add_argument("name")
+    users.add_parser("enable", help="enable a disabled user").add_argument("name")
+    set_role = users.add_parser("set-role", help="change the role of a user")
+    set_role.add_argument("name")
+    set_role.add_argument("--role", required=True, choices=ROLES)
     setpw = users.add_parser("set-password", help="set a new password (generated unless --password-stdin)")
     setpw.add_argument("name")
     setpw.add_argument("--password-stdin", action="store_true")
@@ -102,6 +106,16 @@ def _users(args: argparse.Namespace, settings: Settings, log: AuditLog, stdin: T
         store.disable(args.name)
         print(f"Disabled {args.name}. Their sessions end at their next request.", file=out)
         _audit(log, "user.disabled", args.name)
+        return 0
+    if args.command == "enable":
+        store.set_disabled(args.name, False)
+        print(f"Enabled {args.name}. The old password works again.", file=out)
+        _audit(log, "user.enabled", args.name)
+        return 0
+    if args.command == "set-role":
+        store.set_role(args.name, args.role)
+        print(f"{args.name} is now {args.role}. Their sessions end at their next request.", file=out)
+        _audit(log, "user.role_changed", args.name, {"role": args.role})
         return 0
     generated = not args.password_stdin
     password = generate_password() if generated else _read_password(stdin)

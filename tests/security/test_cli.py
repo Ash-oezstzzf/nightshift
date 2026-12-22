@@ -96,6 +96,17 @@ def test_c01_users_list_disable_set_password(run: Run) -> None:
     ]
 
 
+def test_enable_and_set_role(run: Run) -> None:
+    run("users", "add", "vera", "--role", "viewer")
+    run("users", "disable", "vera")
+    assert run("users", "enable", "vera")[0] == 0
+    assert run("users", "set-role", "vera", "--role", "approver")[0] == 0
+    assert run("users", "list")[1].splitlines() == ["vera\tapprover\tactive"]
+    assert run.actions()[-2:] == ["user.enabled", "user.role_changed"]
+    assert run("users", "enable", "ghost")[0] == 1
+    assert run("users", "set-role", "vera", "--role", "root")[0] == 2
+
+
 def test_cli_errors_are_messages_not_tracebacks(run: Run) -> None:
     code, _, err = run("users", "disable", "ghost")
     assert code == 1

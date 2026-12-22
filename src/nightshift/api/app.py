@@ -8,9 +8,9 @@ readiness probe and static web serving.
 Security-relevant choices made here:
 - The security middleware is installed with its own helper, in its documented order (C-15, C-18).
   CORS, only when exact origins are configured, sits innermost so it never bypasses the Host check.
-- The MCP server is mounted at /mcp only when at least one MCP key exists, behind MCPAuth (C-09); its
-  session manager runs in the lifespan. The API's own investigator uses the in-process server and
-  needs no key.
+- The MCP server is mounted at /mcp behind MCPAuth (C-09), which answers 401 to everybody while no key
+  exists. A key added later works without a restart. The session manager runs in the lifespan. The API's
+  own investigator uses the in-process server and needs no key.
 - OpenAPI is served only when `settings.expose_openapi`, at /api/v1/openapi.json, with no Swagger or
   ReDoc pages (they would need a CDN) (C-13, T-22).
 - Shutdown ends a running investigation or fix with a safe error event, closes event streams and
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -63,16 +63,14 @@ def create_app(settings: Settings | None = None, model: ChatModel | None = None)
     mcp_server = build_mcp_server(shop.registry)
     manager = IncidentManager(settings, shop, chat, mcp_server, security.audit)
     readiness = Readiness(settings, shop, chat)
-    mcp_app = build_mcp_http_app(mcp_server, settings) if len(security.keys) > 0 else None
+    mcp_app = build_mcp_http_app(mcp_server, settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         manager.attach_loop()
         await readiness.log_startup()
-        async with AsyncExitStack() as stack:
-            if mcp_app is not None:
-                await stack.enter_async_context(mcp_server.session_manager.run())
-            log.info("api started", extra={"mcp_mounted": mcp_app is not None, "env": settings.env})
+        async with mcp_server.session_manager.run():
+            log.info("api started", extra={"mcp_keys": len(security.keys), "env": settings.env})
             try:
                 yield
             finally:
@@ -99,7 +97,6 @@ def create_app(settings: Settings | None = None, model: ChatModel | None = None)
     app.state.manager = manager
     app.state.readiness = readiness
     app.state.mcp_server = mcp_server
-    app.state.mcp_mounted = mcp_app is not None
 
     install_error_handlers(app)
     if settings.cors_origins:
@@ -117,8 +114,7 @@ def create_app(settings: Settings | None = None, model: ChatModel | None = None)
     app.include_router(auth_router(), prefix=API_PREFIX)
     app.include_router(audit_router(), prefix=API_PREFIX, dependencies=[Depends(limit_reads)])
     app.include_router(api_router(), prefix=API_PREFIX)
-    if mcp_app is not None:
-        app.mount("/mcp", mcp_app)
+    app.mount("/mcp", mcp_app)
     if settings.serve_web and dist_available(settings.web_dist_dir):
         app.include_router(web_router(settings.web_dist_dir))
     return app

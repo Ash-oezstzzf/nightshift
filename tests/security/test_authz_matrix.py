@@ -9,6 +9,7 @@ CSRF: it may still answer 404 or 422, because the calls use harmless placeholder
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -67,8 +68,19 @@ async def real_app(tmp_path: Path, web_dist: Path) -> AsyncIterator[FastAPI]:
     app = create_app(settings, FakeChat([]))
     for name, password in PASSWORDS.items():
         app.state.security.users.add(name, ROLES_BY_USER[name], password)
-    async with app.router.lifespan_context(app):
+    started, stop = asyncio.Event(), asyncio.Event()
+
+    async def serve() -> None:
+        """Enter and leave the lifespan in one task, as a server does: the MCP session manager needs it."""
+        async with app.router.lifespan_context(app):
+            started.set()
+            await stop.wait()
+
+    async with asyncio.TaskGroup() as server:
+        server.create_task(serve())
+        await started.wait()
         yield app
+        stop.set()
 
 
 def walk(app: FastAPI) -> Iterator[tuple[str, str]]:
@@ -93,7 +105,8 @@ def test_t30_every_route_is_in_the_table(real_app: FastAPI) -> None:
     api_routes = {(m, p.removeprefix(PREFIX)) for m, p in walk(real_app) if p.startswith(PREFIX)}
     assert api_routes == set(MATRIX)
     others = {(m, p) for m, p in walk(real_app) if not p.startswith(PREFIX)}
-    assert others == {("GET", "/{full_path:path}"), ("HEAD", "/{full_path:path}")}  # the static web app only
+    # The static web app, and the MCP server behind its own key check (tests/api/test_mcp_mount.py).
+    assert others == {("GET", "/{full_path:path}"), ("HEAD", "/{full_path:path}"), ("MOUNT", "/mcp")}
 
 
 def test_c06_every_api_route_is_a_plain_api_route(real_app: FastAPI) -> None:

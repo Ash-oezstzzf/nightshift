@@ -249,7 +249,7 @@ misleading on purpose (same symptom, different cause).
 
 ## 8. MCP server (be-sim; authentication by be-security)
 
-The official MCP Python SDK is installed as **mcp 2.3** (MIT). Its API differs from v1: `FastMCP` is
+The official MCP Python SDK is installed as **mcp 2.4** (MIT). Its API differs from v1: `FastMCP` is
 now `MCPServer`. Read the installed code in `.venv/Lib/site-packages/mcp/` before using it.
 Verified facts:
 
@@ -448,7 +448,7 @@ origins (development only). For `ng serve`, the UI team uses Angular's dev-serve
 development is same-origin.
 
 One simulator ("the shop") per app; a `ToolRegistry` bound to it; the MCP server mounted at `/mcp`
-over that registry, only when at least one MCP key is configured, behind bearer-key authentication.
+over that registry, behind bearer-key authentication (401 for everybody while no key exists).
 While an investigation or fix is running, routes that change the shop answer 409 `busy`.
 
 **Authentication and roles.** Roles are ordered `viewer` < `operator` < `approver`; each includes the
