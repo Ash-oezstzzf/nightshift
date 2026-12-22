@@ -257,7 +257,7 @@ def test_broken_floors_file_is_refused(tmp_path: Path, body: str) -> None:
 def test_check_floors_exit_codes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, by_id: dict[str, Scenario], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    few = [by_id[ONE], by_id["s18-carts-and-search-slow"], by_id["s41-checkout-felt-slow"]]
+    few = [by_id[ONE], by_id["s33-shop-unreachable"], by_id["s41-checkout-felt-slow"]]
     monkeypatch.setattr(cli, "list_scenarios", lambda: few)
     argv = ["--split", "dev", "--check-floors", "--out", str(tmp_path)]
     assert cli.main(argv, model=scripted_agent(few, "perfect")) == 0

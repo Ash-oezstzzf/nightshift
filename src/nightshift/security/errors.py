@@ -84,7 +84,7 @@ _FIELD_MESSAGES: dict[str, str] = {
     "bool_parsing": "Must be true or false.",
     "list_type": "Must be a list.",
 }
-_SAFE_PART = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SAFE_PART = re.compile(r"^[A-Za-z0-9_-]{1,64}\Z")
 MAX_FIELDS = 50
 
 

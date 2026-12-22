@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from nightshift.agent.executor import Executor
-from nightshift.api.incidents import SHUTDOWN_MESSAGE
+from nightshift.api.incidents import FIX_RAN_MESSAGE, SHUTDOWN_MESSAGE
 from nightshift.contracts import ActionResult
 from tests.api.conftest import (
     Api,
@@ -123,7 +123,7 @@ async def test_c10_fix_cut_off_by_shutdown_is_still_audited(api: Api, monkeypatc
     release.set()
     await asyncio.wait_for(stopping, 10)
     await wait_until(lambda: "fix.executed" in api.audit_actions())
-    assert errors(api, incident_id) == [{"message": SHUTDOWN_MESSAGE}]
+    assert errors(api, incident_id) == [{"message": FIX_RAN_MESSAGE}]
 
 
 async def test_signal_handler_path_reaches_the_loop(make_api: ApiFactory) -> None:

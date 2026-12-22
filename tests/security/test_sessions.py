@@ -108,10 +108,14 @@ def test_c05_sessions_per_user_are_bounded(clock: FakeClock) -> None:
     assert store.get(first) is None
 
 
-def test_c05_purge_expired(store: SessionStore, clock: FakeClock) -> None:
-    store.create(user())
-    clock.advance(4000)
-    assert store.purge_expired() == 1
+def test_c05_is_live_does_not_keep_a_session_alive(store: SessionStore, clock: FakeClock) -> None:
+    raw, session = store.create(user())
+    clock.advance(store.idle_s - 1)
+    assert store.is_live(session.id_hash)
+    clock.advance(2)
+    assert not store.is_live(session.id_hash)
+    assert store.get(raw) is None
+    assert not store.is_live("unknown")
 
 
 def test_session_info(store: SessionStore) -> None:

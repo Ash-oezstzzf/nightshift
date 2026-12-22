@@ -13,9 +13,10 @@ or a written risk decision within 30 days for confirmed issues.
 
 ## Security design in brief
 
-Nightshift is built to OWASP ASVS 5.0 Level 2. The details, with threat and control IDs, are in
+Nightshift was reviewed against OWASP ASVS 5.0 Levels 1 and 2. It does not meet every requirement; the
+checklist lists the open points and the accepted risks. The details, with threat and control IDs, are in
 [`docs/security/threat-model.md`](docs/security/threat-model.md), the requirement-by-requirement
-checklist in [`docs/security/asvs-l2-checklist.md`](docs/security/asvs-l2-checklist.md), and the
+checklist in [`docs/security/asvs-checklist.md`](docs/security/asvs-checklist.md), and the
 mapping to the OWASP Top 10 lists in [`docs/security/owasp-mapping.md`](docs/security/owasp-mapping.md).
 
 - **The model can only read.** The agent reaches the simulated shop through nine read-only MCP tools.

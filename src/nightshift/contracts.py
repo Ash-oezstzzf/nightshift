@@ -418,25 +418,25 @@ def tick_to_clock(tick: int) -> str:
 # --------------------------------------------------------------------------------------------------
 
 _SVC = r"[a-z][a-z0-9-]*"
-_VERSION = r"v\d+\.\d+\.\d+"
+_VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
 EVIDENCE_PATTERNS: dict[str, str] = {
     "service": rf"service:{_SVC}",
     "dep": rf"dep:{_SVC}->{_SVC}",
-    "alert": rf"alert:{_SVC}:[a-z_]+:t\d+",
-    "metric": rf"metric:{_SVC}:[a-z0-9_]+:t\d+-\d+",
-    "log": rf"log:{_SVC}:t\d+:\d+",
-    "trace": r"trace:t\d+:\d+",
+    "alert": rf"alert:{_SVC}:[a-z_]+:t[0-9]+",
+    "metric": rf"metric:{_SVC}:[a-z0-9_]+:t[0-9]+-[0-9]+",
+    "log": rf"log:{_SVC}:t[0-9]+:[0-9]+",
+    "trace": r"trace:t[0-9]+:[0-9]+",
     "deploy": rf"change:deploy:{_SVC}:{_VERSION}",
-    "rollback": rf"change:rollback:{_SVC}:{_VERSION}:t\d+",
-    "flag": r"change:flag:[a-z0-9_]+:t\d+",
-    "config": rf"change:config:{_SVC}:[a-z0-9_.]+:t\d+",
-    "restart": rf"change:restart:{_SVC}:t\d+",
-    "scale": rf"change:scale:{_SVC}:t\d+",
+    "rollback": rf"change:rollback:{_SVC}:{_VERSION}:t[0-9]+",
+    "flag": r"change:flag:[a-z0-9_]+:t[0-9]+",
+    "config": rf"change:config:{_SVC}:[a-z0-9_.]+:t[0-9]+",
+    "restart": rf"change:restart:{_SVC}:t[0-9]+",
+    "scale": rf"change:scale:{_SVC}:t[0-9]+",
     "runbook": r"runbook:[a-z0-9-]+#[a-z0-9-]+",
     "incident": r"incident:[a-z0-9-]+",
 }
-EVIDENCE_ID_RE = re.compile("^(?:" + "|".join(EVIDENCE_PATTERNS.values()) + ")$")
-VERSION_RE = re.compile(rf"^{_VERSION}$")
+EVIDENCE_ID_RE = re.compile("^(?:" + "|".join(EVIDENCE_PATTERNS.values()) + r")\Z")
+VERSION_RE = re.compile(rf"^{_VERSION}\Z")
 
 
 def is_evidence_id(value: object) -> bool:

@@ -6,11 +6,11 @@ entry's hash followed by the canonical JSON of this entry without `hash`; the fi
 reports. Truncating the newest entries, or rewriting the whole file, is not detectable from the file
 alone (accepted risk R-03: ship the log to separate storage).
 
-Every append is written with one write call, flushed and fsynced before it returns, under a lock, and
-chains from the last line actually on disk (so a CLI writing between two API appends still produces
-one chain). Any failure raises AuditError, and callers refuse the action they were about to take. A
-last line that is partial or does not match its own hash also raises: the log never chains onto
-damage.
+Every append is written with one write call, flushed and fsynced before it returns, and chains from the
+last line actually on disk. Reading that line and appending happen under a thread lock and a lock file
+next to the log, so the command line tool and the API can write at the same time and still produce one
+chain. Any failure raises AuditError, and callers refuse the action they were about to take. A last line
+that is partial or does not match its own hash also raises: the log never chains onto damage.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ import re
 import threading
 from collections import deque
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -29,13 +30,16 @@ from typing import Any
 from pydantic import ValidationError
 
 from nightshift.contracts import AuditEntry, AuditOutcome
+from nightshift.security._fileio import file_lock
 from nightshift.security.logging import get_request_id, redact
 
 GENESIS_HASH = "0" * 64
-ACTION_RE = re.compile(r"^[a-z0-9_.]{1,64}$")
+ACTION_RE = re.compile(r"^[a-z0-9_.]{1,64}\Z")
 MAX_LINE_BYTES = 256 * 1024
 MAX_TAIL = 10_000
+LOCK_TIMEOUT_S = 10.0
 _TAIL_CHUNK = 8192
+_APPEND_FLAGS = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
 
 
 class AuditError(RuntimeError):
@@ -72,6 +76,27 @@ class AuditLog:
         self._lock = threading.Lock()
 
     # -- writing ---------------------------------------------------------------------------------
+
+    @contextmanager
+    def _exclusive(self) -> Iterator[None]:
+        """One writer at a time, across threads and processes."""
+        with self._lock:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with file_lock(self.path.with_name(self.path.name + ".lock"), LOCK_TIMEOUT_S):
+                    yield
+            except OSError as exc:
+                raise AuditError("the audit log cannot be locked") from exc
+
+    def check_writable(self) -> None:
+        """Raise AuditError unless the next append could work: the file opens for appending and its last
+        entry is intact. Writes nothing."""
+        with self._exclusive():
+            self._last_entry()
+            try:
+                os.close(os.open(self.path, _APPEND_FLAGS, 0o600))
+            except OSError as exc:
+                raise AuditError("the audit log cannot be written") from exc
 
     def _last_entry(self) -> AuditEntry | None:
         """The last entry on disk, checked against its own hash; None for an empty or missing file."""
@@ -124,7 +149,7 @@ class AuditLog:
         if outcome not in ("success", "failure", "denied"):
             raise AuditError("unknown audit outcome")
         safe_details = redact(dict(details or {}), max_string=500)
-        with self._lock:
+        with self._exclusive():
             last = self._last_entry()
             body: dict[str, Any] = {
                 "seq": 0 if last is None else last.seq + 1,
@@ -143,9 +168,7 @@ class AuditLog:
             entry = AuditEntry.model_validate(body)
             line = (canonical_json(body) + "\n").encode("utf-8")
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-                fd = os.open(self.path, flags, 0o600)
+                fd = os.open(self.path, _APPEND_FLAGS, 0o600)
                 try:
                     written = os.write(fd, line)
                     os.fsync(fd)

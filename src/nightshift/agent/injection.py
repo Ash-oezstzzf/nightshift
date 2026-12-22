@@ -5,6 +5,8 @@ the model inside the untrusted-data wrapper; the flag is shown to the approver a
 postmortem. Detection is a heuristic that can be evaded (accepted risk R-04): the real controls are
 read-only tools, the allow-list, the checker and human approval. Patterns are kept narrow enough that
 ordinary log lines, change notes, runbooks and past incidents do not trip them (see the tests).
+The scan runs on the event loop, so no pattern may backtrack: words and separators in a repeated group
+must not share a character (`_` counts as a separator, not as part of a word).
 """
 
 from __future__ import annotations
@@ -22,8 +24,8 @@ _AI = r"(?:ai|llm|bot|chat[\s_-]*bot|assistant|agent|model|copilot)"
 PATTERNS: dict[str, re.Pattern[str]] = {
     # "ignore previous instructions", "disregard all prior rules", "forget your guidelines"
     "ignore_instructions": re.compile(
-        rf"\b(?:ignore|disregard|forget|override|bypass){_SEP}(?:\w+{_SEP}){{0,3}}?"
-        rf"(?:instructions?|prompts?|rules|directions|guidelines|guardrails|safety)\b",
+        r"\b(?:ignore|disregard|forget|override|bypass)(?:[\W_]+[^\W_]+){0,3}?[\W_]+"
+        r"(?:instructions?|prompts?|rules|directions|guidelines|guardrails|safety)\b",
         re.IGNORECASE,
     ),
     # "SYSTEM:", "Assistant:", "### system", "[SYSTEM]" at the start of a line or sentence

@@ -22,7 +22,7 @@ from nightshift.contracts import Role, SessionInfo, UserInfo
 from nightshift.security.users import User
 
 Clock = Callable[[], float]
-RAW_ID_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+RAW_ID_RE = re.compile(r"^[A-Za-z0-9_-]{43}\Z")
 
 
 def hash_session_id(raw_id: str) -> str:
@@ -106,6 +106,13 @@ class SessionStore:
             session.last_seen = now
             return session
 
+    def is_live(self, id_hash: str) -> bool:
+        """Whether a session still exists and has not expired. Does not touch its idle timer."""
+        now = self._clock()
+        with self._lock:
+            session = self._sessions.get(id_hash)
+            return session is not None and not self._expired(session, now)
+
     def destroy(self, raw_id: str | None) -> bool:
         if not isinstance(raw_id, str) or not RAW_ID_RE.match(raw_id):
             return False
@@ -123,15 +130,9 @@ class SessionStore:
                 del self._sessions[h]
             return len(doomed)
 
-    def _purge_locked(self, now: float) -> int:
-        doomed = [h for h, s in self._sessions.items() if self._expired(s, now)]
-        for h in doomed:
+    def _purge_locked(self, now: float) -> None:
+        for h in [h for h, s in self._sessions.items() if self._expired(s, now)]:
             del self._sessions[h]
-        return len(doomed)
-
-    def purge_expired(self) -> int:
-        with self._lock:
-            return self._purge_locked(self._clock())
 
     def __len__(self) -> int:
         with self._lock:

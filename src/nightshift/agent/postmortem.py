@@ -24,6 +24,7 @@ from jsonschema import Draft202012Validator  # type: ignore[import-untyped]  # n
 
 from nightshift.agent.injection import scan_value
 from nightshift.agent.llm import ModelError
+from nightshift.agent.model_json import load_model_json
 from nightshift.agent.prompts import escape_angle
 from nightshift.config import Settings
 from nightshift.contracts import (
@@ -333,7 +334,7 @@ async def _narrative_from_model(
         log.warning("postmortem narrative failed", extra={"error_type": type(exc).__name__})
         return None
     try:
-        value = json.loads(result.content)
+        value = load_model_json(result.content)
     except (ValueError, TypeError):
         return None
     if not isinstance(value, dict) or any(True for _ in _NARRATIVE.iter_errors(value)):

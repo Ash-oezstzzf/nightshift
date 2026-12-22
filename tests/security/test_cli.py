@@ -81,10 +81,10 @@ def test_c01_users_list_disable_set_password(run: Run) -> None:
     assert "scrypt" not in out
     assert run("users", "disable", "vera")[0] == 0
     assert "vera\tviewer\tdisabled" in run("users", "list")[1]
-    code, out, _ = run("users", "set-password", "otto", "--password-stdin", stdin="new-password-123\r\n")
+    code, out, _ = run("users", "set-password", "otto", "--password-stdin", stdin="new-window-ladder-123\r\n")
     assert code == 0
     user = UserStore(run.users).get("otto")
-    assert user is not None and verify_password("new-password-123", user.password_hash)
+    assert user is not None and verify_password("new-window-ladder-123", user.password_hash)
     code, out, _ = run("users", "set-password", "otto")
     assert code == 0 and "shown once" in out
     assert run.actions() == [

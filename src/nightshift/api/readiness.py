@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
-import os
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -24,6 +23,7 @@ import anyio.to_thread
 from nightshift.agent.llm import ModelStatus, OllamaChat, check_model
 from nightshift.config import Settings
 from nightshift.contracts import ChatModel, ReadyStatus
+from nightshift.security.audit import AuditError, AuditLog
 
 from .shop import Shop
 
@@ -36,12 +36,10 @@ ModelProbe = Callable[[Settings], Awaitable[ModelStatus]]
 
 
 def audit_writable(path: Path) -> bool:
-    """Can the audit log be opened for appending? Opens without writing anything."""
+    """Would the next audit entry be accepted? Checks what `append` checks, without writing anything."""
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
-        os.close(fd)
-    except OSError:
+        AuditLog(path).check_writable()
+    except AuditError:
         return False
     return True
 

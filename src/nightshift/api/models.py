@@ -15,8 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from nightshift.contracts import FaultType, IncidentStatus, ParamDef, Postmortem
 
 INCIDENT_ID_PATTERN = r"^inc-[0-9a-f]{12}$"
-SCENARIO_ID_PATTERN = r"^s\d{2}-[a-z0-9-]{1,60}$"
-ALERT_ID_PATTERN = r"^alert:[a-z][a-z0-9-]*:[a-z_]+:t\d{1,5}$"
+SCENARIO_ID_PATTERN = r"^s[0-9]{2}-[a-z0-9-]{1,60}$"
+ALERT_ID_PATTERN = r"^alert:[a-z][a-z0-9-]*:[a-z_]+:t[0-9]{1,5}$"
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
 NOTE_PATTERN = r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$"
 NODE_PATTERN = r"^[a-z][a-z0-9-]{0,39}$"

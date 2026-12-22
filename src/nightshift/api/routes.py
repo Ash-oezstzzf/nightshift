@@ -1,9 +1,9 @@
 """The v1 routes (SPEC section 10; C-06, C-08, C-12, C-21, C-22).
 
-Deny by default: every route except health and ready lists its minimum role as its first dependency
+Deny by default: every route except health and ready lists its minimum role as a dependency
 (the same dependency object per role, so FastAPI resolves the session once), every POST also depends
 on `csrf_protect`, and each route is rate limited by its bucket (reads or writes per user; the hourly
-investigation limit is counted after the busy and model checks). The authorisation
+investigation limit counts investigations that started). The authorisation
 matrix test walks these routes and compares them with the SPEC table.
 
 Shop-changing routes write their audit entry before they change anything; when the audit log cannot
@@ -43,6 +43,7 @@ from nightshift.security.deps import (
     get_security,
     limit_reads,
     limit_writes,
+    session_alive,
 )
 from nightshift.security.deps import require_role as _require_role
 from nightshift.security.errors import ApiError
@@ -78,9 +79,10 @@ OperatorSession = Annotated[Session, Depends(OPERATOR)]
 ApproverSession = Annotated[Session, Depends(APPROVER)]
 IncidentId = Annotated[str, Path(pattern=INCIDENT_ID_PATTERN, max_length=16)]
 
-READ = [Depends(VIEWER), Depends(limit_reads)]
-OPERATE = [Depends(OPERATOR), Depends(csrf_protect), Depends(limit_writes)]
-APPROVE = [Depends(APPROVER), Depends(csrf_protect), Depends(limit_writes)]
+# The limit comes first: refusals of the role and CSRF checks are audited, so they must be limited too.
+READ = [Depends(limit_reads), Depends(VIEWER)]
+OPERATE = [Depends(limit_writes), Depends(OPERATOR), Depends(csrf_protect)]
+APPROVE = [Depends(limit_writes), Depends(APPROVER), Depends(csrf_protect)]
 
 # Errors of the event stream are JSON envelopes, not events; FastAPI would document the stream's own type.
 _ENVELOPE = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}
@@ -284,7 +286,9 @@ def api_router() -> APIRouter:
                 return sim.state()
 
             try:
-                return await shop.run(apply)
+                state = await shop.run(apply)
+                manager.shop_changed()
+                return state
             except SimError:
                 await manager.record("sim.fault_refused", actor, "failure", body.target, {"type": body.type})
                 raise ApiError(422, "validation_error", FAULT_REFUSED) from None
@@ -322,22 +326,24 @@ def api_router() -> APIRouter:
         if not await readiness.model_available():
             raise ApiError(503, "model_unavailable")
         ctx = get_security(request)
-        await anyio.to_thread.run_sync(
-            partial(
-                enforce_rate_limit,
-                ctx,
-                request,
-                bucket="investigations",
-                key=session.username,
-                limit=ctx.settings.rate_investigations_per_user_hour,
-                window_s=3600,
-                actor=session.username,
-                role=session.role,
-            )
+        hourly = ctx.settings.rate_investigations_per_user_hour
+        count = partial(
+            enforce_rate_limit,
+            ctx,
+            request,
+            bucket="investigations",
+            key=session.username,
+            limit=hourly,
+            window_s=3600,
+            actor=session.username,
+            role=session.role,
         )
+        if ctx.limiter.blocked("investigations", session.username, hourly, 3600)[0]:
+            await anyio.to_thread.run_sync(count)  # answers 429 and audits it
         incident_id = await manager.start_investigation(
             actor_of(request, session), alert_id=body.alert_id, note=body.note
         )
+        count()  # only what started counts; one runs at a time, so this cannot be refused
         return IncidentCreated(incident_id=incident_id)
 
     @router.get("/incidents", response_model=list[IncidentSummary], dependencies=READ, tags=["incidents"])
@@ -366,12 +372,16 @@ def api_router() -> APIRouter:
     )
     async def incident_events(
         incident_id: IncidentId,
+        request: Request,
+        session: ViewerSession,
         manager: Annotated[IncidentManager, Depends(stream_slot)],
-        last_event_id: Annotated[str | None, Header(pattern=r"^\d{1,9}$", max_length=9)] = None,
+        last_event_id: Annotated[str | None, Header(pattern=r"^[0-9]{1,9}$", max_length=9)] = None,
     ) -> AsyncIterator[ServerSentEvent]:
-        """Every event so far (or after Last-Event-ID), then live ones until `incident.closed`."""
+        """Every event so far (or after Last-Event-ID), then live ones until `incident.closed` or the end
+        of the session."""
         after = int(last_event_id) if last_event_id is not None else -1
-        async for event in manager.follow(incident_id, after):
+        allowed = partial(session_alive, get_security(request), session)
+        async for event in manager.follow(incident_id, after, allowed=allowed):
             yield ServerSentEvent(event=event.type, id=str(event.seq), raw_data=event.model_dump_json())
 
     @router.post(

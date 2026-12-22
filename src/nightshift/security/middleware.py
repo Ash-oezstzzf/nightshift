@@ -14,6 +14,7 @@ app into the generic 500 envelope inside the headers layer; HostCheck runs befor
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import re
@@ -36,12 +37,14 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("nightshift.security")
 
-REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}\Z")
+BODY_TIMEOUT_S = 15.0  # for the whole request body; bodies are at most a few kilobytes
+# base-uri stays 'self' for pages: Angular's router needs the <base href> in index.html.
 HTML_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
-API_CSP = "default-src 'none'; frame-ancestors 'none'"
+API_CSP = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 PERMISSIONS_POLICY = (
     "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), "
     "magnetometer=(), microphone=(), payment=(), usb=()"
@@ -70,19 +73,32 @@ def _path_under(path: str, prefix: str) -> bool:
 
 def client_ip_from_scope(scope: Scope, trust_proxy: bool) -> str:
     """The client's IP. X-Forwarded-For is used only behind a trusted proxy, and then only its last
-    hop (the address the proxy itself saw), validated as an IP address."""
+    hop (the address the proxy itself saw), validated as an IP address. A proxy may add its own header
+    line instead of extending the client's, so all lines are read as one list (RFC 9110, 5.3)."""
     if trust_proxy:
-        forwarded = Headers(scope=scope).get("x-forwarded-for")
-        if forwarded:
-            last = forwarded.split(",")[-1].strip()
-            try:
-                return str(ipaddress.ip_address(last))
-            except ValueError:
-                pass
+        last = ",".join(Headers(scope=scope).getlist("x-forwarded-for")).split(",")[-1].strip()
+        try:
+            return str(ipaddress.ip_address(last))
+        except ValueError:
+            pass
     client = scope.get("client")
     if client and isinstance(client[0], str):
         return client[0][:64]
     return "unknown"
+
+
+def network_of(ip: str) -> str:
+    """The rate-limit key for an address. One customer usually holds a whole IPv6 /64, so its addresses
+    count as one; an IPv4 address written as IPv6 counts as the IPv4 address it is."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, ipaddress.IPv4Address):
+        return str(address)
+    if address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    return str(ipaddress.ip_network((int(address) >> 64 << 64, 64)))
 
 
 class RequestIdMiddleware:
@@ -230,23 +246,35 @@ class PayloadTooLargeError(Exception):
     """Raised into the app from `receive` when the streamed body passes the limit."""
 
 
+class SlowBodyError(Exception):
+    """Raised into the app from `receive` when the body does not arrive in time."""
+
+
 class BodyLimitMiddleware:
     """413 `payload_too_large` for bodies over `max_bytes`, by Content-Length up front or by counting
-    the streamed bytes (chunked bodies have no Content-Length). Whatever the app answers once the
-    limit is passed is replaced by the 413."""
+    the streamed bytes (chunked bodies have no Content-Length), and 408 for a body that has not arrived
+    after `timeout_s`. Whatever the app answers once a limit is passed is replaced by that error. A
+    request with both Content-Length and Transfer-Encoding is refused and its connection closed: a proxy
+    that measures the body the other way could be made to smuggle a second request."""
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, timeout_s: float = BODY_TIMEOUT_S) -> None:
         if max_bytes < 1:
             raise ValueError("max_bytes must be positive")
         self.app = app
         self.max_bytes = max_bytes
+        self.timeout_s = timeout_s
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        length = Headers(scope=scope).get("content-length")
+        headers = Headers(scope=scope)
+        length = headers.get("content-length")
         if length is not None:
+            if "transfer-encoding" in headers:
+                message = "Send Content-Length or Transfer-Encoding, not both."
+                await _send_error(scope, receive, send, 400, "validation_error", message, {"Connection": "close"})
+                return
             if not (length.isascii() and length.isdigit()) or len(length) > 18:
                 await _send_error(scope, receive, send, 400, "validation_error", "Invalid Content-Length header.")
                 return
@@ -256,11 +284,23 @@ class BodyLimitMiddleware:
 
         received = 0
         exceeded = False
+        late = False
+        complete = False
         started = False
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + self.timeout_s
 
         async def counting_receive() -> Message:
-            nonlocal received, exceeded
-            message = await receive()
+            nonlocal received, exceeded, late, complete
+            if complete:  # only the disconnect is left; a stream may wait for it for a long time
+                return await receive()
+            try:
+                async with asyncio.timeout_at(deadline):
+                    message = await receive()
+            except TimeoutError:
+                late = True
+                raise SlowBodyError from None
+            complete = not message.get("more_body", False)
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.max_bytes:
@@ -270,7 +310,7 @@ class BodyLimitMiddleware:
 
         async def guarded_send(message: Message) -> None:
             nonlocal started
-            if exceeded:
+            if exceeded or late:
                 return
             if message["type"] == "http.response.start":
                 started = True
@@ -279,10 +319,13 @@ class BodyLimitMiddleware:
         try:
             await self.app(scope, counting_receive, guarded_send)
         except Exception:
-            if not exceeded:
+            if not (exceeded or late):
                 raise
         if exceeded and not started:
             await _send_error(scope, receive, send, 413, "payload_too_large")
+        elif late and not started:
+            message = "The request body took too long to arrive."
+            await _send_error(scope, receive, send, 408, "validation_error", message, {"Connection": "close"})
 
 
 def _is_json(content_type: str) -> bool:
@@ -338,9 +381,12 @@ class MCPAuthMiddleware:
         token = token.strip()
         name = ctx.keys.verify(token) if scheme.lower() == "bearer" and token else None
         if name is None:
-            allowed, retry = ctx.limiter.hit("mcp_auth_fail_ip", ip, MCP_AUTH_FAILURES_PER_IP_MIN, 60)
+            network = network_of(ip)
+            allowed, retry = ctx.limiter.hit("mcp_auth_fail_ip", network, MCP_AUTH_FAILURES_PER_IP_MIN, 60)
             if not allowed:
-                ctx.note_rate_limited("mcp_auth_fail_ip", ip, actor="anonymous", role="none", client_ip=ip, window_s=60)
+                ctx.note_rate_limited(
+                    "mcp_auth_fail_ip", network, actor="anonymous", role="none", client_ip=ip, window_s=60
+                )
                 await _send_error(scope, receive, send, 429, "rate_limited", headers={"Retry-After": str(retry)})
                 return
             ctx.record(

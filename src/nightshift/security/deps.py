@@ -2,7 +2,8 @@
 
 Deny by default: a route is only reachable with a valid session when it depends on `get_session`
 or `require_role(...)`, and only changes state when it also depends on `csrf_protect`. Identity and
-role always come from the server-side session, never from the request.
+role always come from the server-side session, never from the request. Refusals are audited, so the rate
+limit of a route comes before its role and CSRF checks: a refused request counts too.
 
 The SecurityContext is read from `request.app.state.security`, which the API sets at startup; when it
 is missing the dependency fails closed with a 500.
@@ -20,12 +21,13 @@ from nightshift.config import Settings
 from nightshift.contracts import ROLES, Role
 from nightshift.security.context import SecurityContext
 from nightshift.security.errors import ApiError
-from nightshift.security.middleware import client_ip_from_scope
+from nightshift.security.middleware import client_ip_from_scope, network_of
 from nightshift.security.sessions import Session
 
 SESSION_COOKIE_SECURE = "__Host-ns_session"
 SESSION_COOKIE_PLAIN = "ns_session"
 CSRF_HEADER = "X-CSRF-Token"
+LOGOUTS_PER_USER_MIN = 30
 
 
 def session_cookie_name(settings: Settings) -> str:
@@ -49,6 +51,22 @@ def client_ip(request: Request) -> str:
     return client_ip_from_scope(request.scope, trust)
 
 
+def _user_unchanged(ctx: SecurityContext, session: Session) -> bool:
+    user = ctx.users.get(session.username)
+    return (
+        user is not None
+        and not user.disabled
+        and user.role == session.role
+        and hmac.compare_digest(user.credential_tag, session.credential_tag)
+    )
+
+
+def session_alive(ctx: SecurityContext, session: Session) -> bool:
+    """Whether a session still holds, without counting as use. For long-lived responses (event streams),
+    which must end with the session and must not keep it alive."""
+    return ctx.sessions.is_live(session.id_hash) and _user_unchanged(ctx, session)
+
+
 def get_session(request: Request, ctx: SecurityDep) -> Session:
     """The caller's live session, or 401. A session also ends when its user was disabled, removed,
     or given a new password or role since it was created (for example through the CLI)."""
@@ -56,13 +74,7 @@ def get_session(request: Request, ctx: SecurityDep) -> Session:
     session = ctx.sessions.get(raw)
     if session is None:
         raise ApiError(401, "unauthenticated")
-    user = ctx.users.get(session.username)
-    if (
-        user is None
-        or user.disabled
-        or user.role != session.role
-        or not hmac.compare_digest(user.credential_tag, session.credential_tag)
-    ):
+    if not _user_unchanged(ctx, session):
         ctx.sessions.destroy_user(session.username)
         raise ApiError(401, "unauthenticated")
     request.state.session = session
@@ -195,7 +207,9 @@ def rate_limit(
 
     def per_ip(request: Request, ctx: SecurityDep) -> None:
         ip = client_ip(request)
-        enforce_rate_limit(ctx, request, bucket=bucket, key=ip, limit=limit(ctx.settings), window_s=window_s)
+        enforce_rate_limit(
+            ctx, request, bucket=bucket, key=network_of(ip), limit=limit(ctx.settings), window_s=window_s
+        )
 
     per_ip.__name__ = f"rate_limit_{bucket}"
     return per_ip
@@ -203,4 +217,4 @@ def rate_limit(
 
 limit_reads = rate_limit("reads", lambda s: s.rate_reads_per_user, 60)
 limit_writes = rate_limit("writes", lambda s: s.rate_writes_per_user, 60)
-limit_investigations = rate_limit("investigations", lambda s: s.rate_investigations_per_user_hour, 3600)
+limit_logouts = rate_limit("logout", lambda _: LOGOUTS_PER_USER_MIN, 60)

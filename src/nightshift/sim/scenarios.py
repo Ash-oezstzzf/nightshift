@@ -13,7 +13,7 @@ from nightshift import config
 from nightshift.contracts import Scenario
 from nightshift.sim.faults import SimError
 
-SCENARIO_ID_RE = re.compile(r"^s\d{2}-[a-z0-9-]{1,60}$")
+SCENARIO_ID_RE = re.compile(r"^s\d{2}-[a-z0-9-]{1,60}\Z")
 MAX_SCENARIO_BYTES = 256 * 1024
 
 

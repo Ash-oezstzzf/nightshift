@@ -21,8 +21,8 @@ from fastapi.responses import FileResponse, Response
 from nightshift.security.errors import ApiError
 
 # Angular's content hashes are exactly eight upper-case characters; a looser pattern would also match words.
-HASHED_ASSET_RE = re.compile(r"[-.][A-Z0-9]{8}\.(?:js|mjs|css|woff2?|ttf|svg|png|jpe?g|webp|ico|map)$")
-SEGMENT_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.@~+-]{0,199}$")
+HASHED_ASSET_RE = re.compile(r"[-.][A-Z0-9]{8}\.(?:js|mjs|css|woff2?|ttf|svg|png|jpe?g|webp|ico|map)\Z")
+SEGMENT_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.@~+-]{0,199}\Z")
 MAX_SEGMENTS = 16
 LONG_CACHE = "public, max-age=31536000, immutable"
 NO_CACHE = "no-cache"

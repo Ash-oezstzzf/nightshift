@@ -34,7 +34,7 @@ from nightshift.security.users import UserStore
 from tests.sim.factories import kitchen_sink_scenario
 
 BASE_URL = "https://127.0.0.1"
-PASSWORDS = {"vera": "viewer-password-123", "otto": "operator-password-123", "alma": "approver-password-123"}
+PASSWORDS = {"vera": "viewer-meadow-417", "otto": "operator-kettle-582", "alma": "approver-lantern-936"}
 ROLE_OF = {"vera": "viewer", "otto": "operator", "alma": "approver"}
 USER_OF = {role: user for user, role in ROLE_OF.items()}
 ROLLBACK = {"action": "rollback_deploy", "target": "checkout", "params": {"to_version": "v2.3.0"}}

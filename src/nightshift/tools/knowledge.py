@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nightshift import config
 from nightshift import contracts as c
 
-RUNBOOK_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}\.md$")
+RUNBOOK_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}\.md\Z")
 INCIDENTS_FILE = "past_incidents.json"
 MAX_RUNBOOK_BYTES = 64 * 1024
 MAX_RUNBOOKS = 50

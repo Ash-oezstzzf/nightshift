@@ -28,7 +28,7 @@ from nightshift.security.users import USERNAME_PATTERN
 log = logging.getLogger(__name__)
 
 KEY_PREFIX = "nsk_"
-KEY_RE = re.compile(r"^nsk_[A-Za-z0-9_-]{43}$")
+KEY_RE = re.compile(r"^nsk_[A-Za-z0-9_-]{43}\Z")
 NAME_RE = re.compile(USERNAME_PATTERN)
 FILE_VERSION = 1
 
@@ -133,7 +133,7 @@ class KeyStore:
 
     def add(self, name: str) -> str:
         """Create a key and return it in plain text. This is the only time it is available."""
-        if not isinstance(name, str) or not NAME_RE.match(name):
+        if not isinstance(name, str) or not NAME_RE.fullmatch(name):
             raise KeyStoreError("key names are 1 to 64 characters: a-z, 0-9, '.', '_' or '-'")
         key = KEY_PREFIX + secrets.token_urlsafe(32)
         record = _KeyRecord(name=name, sha256=_digest(key), created_at=datetime.now(UTC).isoformat(timespec="seconds"))

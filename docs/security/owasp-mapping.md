@@ -1,7 +1,7 @@
 # OWASP mapping
 
 How Nightshift answers each item of four OWASP lists. Threat (T-xx) and control (C-xx) IDs refer to
-`threat-model.md`; requirement-level detail is in `asvs-l2-checklist.md`. "Not applicable" items say
+`threat-model.md`; requirement-level detail is in `asvs-checklist.md`. "Not applicable" items say
 why. The security reviewers check every row against the code and tests before release.
 
 Lists used: OWASP Top 10:2025 (web), OWASP API Security Top 10:2023, OWASP Top 10 for LLM

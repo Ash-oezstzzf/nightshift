@@ -11,6 +11,8 @@ Why it is built this way:
   shop is still the one the proposal was made for), then the audit entry. If the audit write fails the
   request gets 503 and nothing runs. Only then is the `Approval` built, from the session's identity
   (never the request body), and handed to the executor, which checks everything again (C-28).
+- A proposal goes stale when the shop is reset, when a fault or another fix changes it, or after
+  MAX_PROPOSAL_AGE_TICKS simulated minutes.
 - Every step is an `Event` with a per-incident `seq` and `at_ms`, kept for replays and SSE resumes.
   History is bounded (`max_incidents_kept`) and so is each incident's event list (T-28).
 - Failures become an `error` event with a fixed, safe message; exception text never leaves the process.
@@ -19,12 +21,13 @@ Why it is built this way:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import logging
 import secrets
 import time
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -70,6 +73,11 @@ MAX_EVENTS_PER_INCIDENT = 500
 RUNNING_STATUSES = ("investigating", "fixing", "verifying")
 SHUTDOWN_MESSAGE = "The service is shutting down, so this run was stopped."
 FAILED_MESSAGE = "The run failed unexpectedly. Start a new investigation."
+FIX_RAN_MESSAGE = "The service is shutting down. The approved fix has run, but nobody checked if the shop recovered."
+RESET_MESSAGE = "The shop was reset after this proposal was made. Start a new investigation."
+MOVED_ON_MESSAGE = "The shop has changed since this proposal was made. Start a new investigation."
+MAX_PROPOSAL_AGE_TICKS = 30  # simulated minutes between opening an incident and approving its fix
+STREAM_CHECK_S = 5.0  # how often a quiet event stream checks that its session still holds
 TOOLS_DOWN_MESSAGE = "The investigation tools could not be reached."
 AUDIT_DOWN_MESSAGE = "The action could not be recorded in the audit log, so nothing was changed."
 
@@ -109,6 +117,7 @@ class _Incident:
     title: str
     opened_mono: float
     generation: int
+    revision: int
     events: list[Event] = field(default_factory=list)
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     closed: bool = False
@@ -152,6 +161,7 @@ class IncidentManager:
         self._active_id: str | None = None
         self._reserved = False
         self._mutating = 0
+        self._revision = 0  # counts faults and fixes, so a proposal from before one of them is stale
         self._streams: dict[str, int] = {}
         self._closing = False
         self._interrupted: list[str] = []
@@ -249,6 +259,18 @@ class IncidentManager:
         finally:
             self._mutating -= 1
 
+    def shop_changed(self) -> None:
+        """A fault was injected or a fix ran: proposals made before it are about another shop."""
+        self._revision += 1
+
+    def _stale(self, inc: _Incident) -> str | None:
+        """Why a proposal may no longer be approved, or None."""
+        if inc.generation != self.shop.generation:
+            return RESET_MESSAGE
+        if inc.revision != self._revision or self.shop.sim.tick - inc.record.opened_tick > MAX_PROPOSAL_AGE_TICKS:
+            return MOVED_ON_MESSAGE
+        return None
+
     # ----------------------------------------------------------------------------------------------
     # Events
     # ----------------------------------------------------------------------------------------------
@@ -279,9 +301,12 @@ class IncidentManager:
         self._emit(inc, "error", {"message": message})
         self._close(inc, "error")
 
-    async def follow(self, incident_id: str, after_seq: int = -1) -> AsyncIterator[Event]:
+    async def follow(
+        self, incident_id: str, after_seq: int = -1, *, allowed: Callable[[], bool] = lambda: True
+    ) -> AsyncIterator[Event]:
         """Every event after `after_seq`, then live ones until the incident closes, is dropped from
-        history, or the service shuts down."""
+        history, or the service shuts down. `allowed` is asked before every event and every few seconds;
+        the stream ends when it says no (signed out, session expired, user disabled)."""
         pos = max(0, after_seq + 1)
         while True:
             inc = self._incidents.get(incident_id)
@@ -289,12 +314,18 @@ class IncidentManager:
                 return
             waiter = inc.changed
             while pos < len(inc.events):
+                if not allowed():
+                    return
                 event = inc.events[pos]
                 pos += 1
                 yield event
             if inc.closed or self._closing:
                 return
-            await waiter.wait()
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(STREAM_CHECK_S):
+                    await waiter.wait()
+            if not allowed():
+                return
 
     # ----------------------------------------------------------------------------------------------
     # Event streams per user (C-04, T-26)
@@ -321,10 +352,16 @@ class IncidentManager:
     # ----------------------------------------------------------------------------------------------
 
     def _add(self, inc: _Incident) -> None:
+        """Keep the newest `max_incidents_kept`. Closed incidents go first; one that waits for a decision
+        only goes when there are twice as many as that, so the history stays bounded."""
         self._incidents[inc.record.id] = inc
-        while len(self._incidents) > self.settings.max_incidents_kept:
-            victim = next((i for i in self._incidents if i not in (self._active_id, inc.record.id)), None)
-            if victim is None:  # pragma: no cover - max_incidents_kept is at least 1 in practice
+        kept = self.settings.max_incidents_kept
+        while len(self._incidents) > kept:
+            others = [i for i in self._incidents if i not in (self._active_id, inc.record.id)]
+            victim = next((i for i in others if self._incidents[i].closed), None)
+            if victim is None and others and len(self._incidents) > 2 * kept:
+                victim = others[0]
+            if victim is None:
                 break
             dropped = self._incidents.pop(victim)
             self._notify(dropped)
@@ -337,7 +374,8 @@ class IncidentManager:
         self._reserved = True
         try:
             tick, firing, scenario_id, versions = await self.shop.run(_snapshot)
-            generation = self.shop.generation  # only a reset changes it, and resets are refused while reserved
+            generation, revision = self.shop.generation, self._revision
+            # only a reset changes it, and resets are refused while reserved
             if alert_id is not None:
                 chosen = [a for a in firing if a.id == alert_id]
                 if not chosen:
@@ -367,7 +405,13 @@ class IncidentManager:
                 scenario_id=scenario_id,
                 context=context,
             )
-            inc = _Incident(record=record, title=_title(context), opened_mono=self._clock(), generation=generation)
+            inc = _Incident(
+                record=record,
+                title=_title(context),
+                opened_mono=self._clock(),
+                generation=generation,
+                revision=revision,
+            )
             self._active_id = incident_id
             self._add(inc)
             self._emit(inc, "incident.opened", {"context": context.model_dump(mode="json")})
@@ -395,15 +439,16 @@ class IncidentManager:
                 self._fail(inc, TOOLS_DOWN_MESSAGE)
                 await self.record("investigation.finished", SYSTEM, "failure", inc.record.id, {"status": "error"})
                 return
-            self._conclude(inc, result)
-            outcome: AuditOutcome = "failure" if inc.record.status == "error" else "success"
+            # Audited first: once the proposal is visible, an approval must not find this run still busy.
+            status = _outcome(result)
             await self.record(
                 "investigation.finished",
                 SYSTEM,
-                outcome,
+                "failure" if status == "error" else "success",
                 inc.record.id,
-                {"status": inc.record.status, "tool_calls": result.tool_calls, "model_calls": result.model_calls},
+                {"status": status, "tool_calls": result.tool_calls, "model_calls": result.model_calls},
             )
+            self._conclude(inc, result, status)
         except asyncio.CancelledError:
             self._fail(inc, SHUTDOWN_MESSAGE)
             raise
@@ -415,10 +460,10 @@ class IncidentManager:
         if event_type in ("step.started", "step.finished", "diagnosis.checked"):
             self._emit(inc, event_type, data)  # type: ignore[arg-type]  # checked against the literal just above
 
-    def _conclude(self, inc: _Incident, result: InvestigationResult) -> None:
+    def _conclude(self, inc: _Incident, result: InvestigationResult, status: IncidentStatus) -> None:
         rec = inc.record
         rec.investigation = result
-        if result.status == "error":
+        if status == "error":
             self._fail(inc, result.error or "The investigation failed.")
             return
         diagnosis = result.diagnosis if result.status == "diagnosed" else None
@@ -428,8 +473,7 @@ class IncidentManager:
             self._close(inc, "invalid")
             return
         fix = diagnosis.proposed_fix
-        if diagnosis.status == "no_incident" or fix.action == "none":
-            status: IncidentStatus = "no_incident" if diagnosis.status == "no_incident" else "unresolved"
+        if status != "awaiting_approval":
             self._emit(
                 inc,
                 "diagnosis.ready",
@@ -473,8 +517,8 @@ class IncidentManager:
             refusal = ("wrong_state", None)
         elif not hmac.compare_digest(sha256.encode("ascii"), rec.proposal_sha256.encode("ascii")):
             refusal = ("stale_proposal", None)
-        elif decision == "approved" and inc.generation != self.shop.generation:
-            refusal = ("stale_proposal", "The shop was reset after this proposal was made. Start a new investigation.")
+        elif decision == "approved" and (moved_on := self._stale(inc)) is not None:
+            refusal = ("stale_proposal", moved_on)
         elif decision == "approved" and self.busy:
             refusal = ("busy", None)
         if refusal is not None:
@@ -557,11 +601,21 @@ class IncidentManager:
         try:
             # Run and audit in one worker-thread call: cancelling this task (shutdown) cannot stop a
             # thread, so whatever the executor did is always followed by its audit entry.
+            work = asyncio.ensure_future(
+                anyio.to_thread.run_sync(self._execute_and_audit, rec.id, fix, approval, actor)
+            )
             try:
-                action = await anyio.to_thread.run_sync(self._execute_and_audit, rec.id, fix, approval, actor)
+                action = await asyncio.shield(work)
             except ExecutionRefused as exc:
                 self._fail(inc, exc.message)
                 return
+            except asyncio.CancelledError:
+                with contextlib.suppress(Exception):  # a refused or failed fix is already audited
+                    rec.action = await work
+                    self._emit(inc, "fix.applied", rec.action.model_dump(mode="json"))
+                    self._fail(inc, FIX_RAN_MESSAGE)
+                raise
+            self.shop_changed()
             rec.action = action
             self._emit(inc, "fix.applied", action.model_dump(mode="json"))
             if action.ok:
@@ -634,6 +688,17 @@ class IncidentManager:
         for incident_id in interrupted:
             await self.record("incident.interrupted", SYSTEM, "failure", incident_id, {"reason": "shutdown"})
         await self.record("system.shutdown", SYSTEM, "success")
+
+
+def _outcome(result: InvestigationResult) -> IncidentStatus:
+    """The status an incident gets when its investigation ends."""
+    if result.status == "error":
+        return "error"
+    if result.status != "diagnosed" or result.diagnosis is None:
+        return "invalid"
+    if result.diagnosis.status == "no_incident":
+        return "no_incident"
+    return "unresolved" if result.diagnosis.proposed_fix.action == "none" else "awaiting_approval"
 
 
 def _snapshot(sim: Simulator) -> tuple[int, list[Alert], str | None, dict[str, set[str]]]:

@@ -62,7 +62,7 @@ class _UsersFile(BaseModel):
 
 
 def check_username(username: str) -> str:
-    if not isinstance(username, str) or not USERNAME_RE.match(username):
+    if not isinstance(username, str) or not USERNAME_RE.fullmatch(username):
         raise UserStoreError("usernames are 1 to 64 characters: a-z, 0-9, '.', '_' or '-'")
     return username
 
@@ -160,7 +160,7 @@ class UserStore:
         """Add a user. The password must meet the policy; only its scrypt hash is kept."""
         check_username(username)
         checked_role = _check_role(role)
-        password_hash = hash_password(password)
+        password_hash = hash_password(password, username=username)
         with self._lock:
             self._require_writable()
             if username in self._users or username in self._ephemeral:
@@ -188,7 +188,7 @@ class UserStore:
 
     def set_password(self, username: str, password: str) -> User:
         """Set a new password (and re-enable nothing: a disabled user stays disabled)."""
-        password_hash = hash_password(password)
+        password_hash = hash_password(password, username=username)
         with self._lock:
             self._require_writable()
             user = self._existing(username).model_copy(update={"password_hash": password_hash})

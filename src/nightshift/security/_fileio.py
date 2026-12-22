@@ -11,8 +11,30 @@ import contextlib
 import json
 import os
 import secrets
+import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _try_lock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _try_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
 
 MAX_STORE_BYTES = 5 * 1024 * 1024
 FileStamp = tuple[int, int]
@@ -29,6 +51,30 @@ def file_stamp(path: Path) -> FileStamp | None:
     except FileNotFoundError:
         return None
     return (st.st_mtime_ns, st.st_size)
+
+
+@contextlib.contextmanager
+def file_lock(path: Path, timeout_s: float) -> Iterator[None]:
+    """Hold an exclusive lock between processes on `path` (an empty file kept for this purpose). The
+    system releases it when the process ends, so a crash cannot leave it behind. TimeoutError when
+    another process keeps it for longer than `timeout_s`."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        deadline = time.monotonic() + timeout_s
+        while True:
+            try:
+                _try_lock(fd)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"{path.name} is locked by another process") from None
+                time.sleep(0.005)
+        try:
+            yield
+        finally:
+            _unlock(fd)
+    finally:
+        os.close(fd)
 
 
 def read_json_file(path: Path, max_bytes: int = MAX_STORE_BYTES) -> Any | None:

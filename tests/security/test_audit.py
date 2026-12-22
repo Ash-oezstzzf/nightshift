@@ -165,7 +165,7 @@ def test_c10_append_fails_closed_when_unwritable(tmp_path: Path) -> None:
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")
     log = AuditLog(blocker / "audit.jsonl")  # parent is a file: cannot be created
-    with pytest.raises(AuditError, match="cannot be written"):
+    with pytest.raises(AuditError, match="cannot be locked"):
         log.append("x.y", actor="a", role="r", outcome="success")
 
 

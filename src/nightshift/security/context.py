@@ -23,7 +23,7 @@ from nightshift.security.keys import KeyStore
 from nightshift.security.passwords import generate_password, warm_up
 from nightshift.security.ratelimit import Clock, RateLimiter
 from nightshift.security.sessions import SessionStore
-from nightshift.security.users import User, UserStore
+from nightshift.security.users import UserStore
 
 log = logging.getLogger("nightshift.security")
 
@@ -70,16 +70,6 @@ class SecurityContext:
         first, _ = self.limiter.hit("audit.rate_limited", f"{bucket}|{key}", 1, window_s)
         if first:
             self.record("rate_limited", actor=actor, role=role, outcome="denied", target=bucket, client_ip=client_ip)
-
-    def disable_user(self, username: str) -> User:
-        user = self.users.disable(username)
-        self.sessions.destroy_user(username)
-        return user
-
-    def set_user_password(self, username: str, password: str) -> User:
-        user = self.users.set_password(username, password)
-        self.sessions.destroy_user(username)
-        return user
 
 
 def _create_dev_users(ctx: SecurityContext, stderr: TextIO) -> None:

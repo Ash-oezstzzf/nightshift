@@ -44,7 +44,11 @@ async def test_c15_html_gets_html_csp(client: httpx.AsyncClient) -> None:
 async def test_c15_json_gets_api_csp_and_no_store(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/v1/viewer")
     assert r.status_code == 401
-    assert r.headers["content-security-policy"] == API_CSP == "default-src 'none'; frame-ancestors 'none'"
+    assert (
+        r.headers["content-security-policy"]
+        == API_CSP
+        == ("default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+    )
     assert r.headers["cache-control"] == "no-store"
     assert_fixed_headers(r)
 

@@ -21,6 +21,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel
 
+from nightshift.agent.model_json import load_model_json
 from nightshift.config import Settings
 from nightshift.contracts import ChatResult
 
@@ -89,7 +90,7 @@ def normalise_tool_calls(raw: object) -> list[dict[str, Any]]:
         args: object = fn.get("arguments", {})
         if isinstance(args, str):
             try:
-                decoded = json.loads(args) if args.strip() else {}
+                decoded = load_model_json(args) if args.strip() else {}
             except ValueError:
                 decoded = args
             args = decoded
@@ -220,7 +221,7 @@ class OllamaChat:
         except httpx.HTTPError:
             raise ModelError("http") from None
         try:
-            decoded = json.loads(raw)
+            decoded = load_model_json(raw)
         except ValueError:
             raise ModelError("bad_response") from None
         return parse_chat_response(decoded, (time.monotonic() - started) * 1000)

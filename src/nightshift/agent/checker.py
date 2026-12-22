@@ -16,6 +16,7 @@ from typing import Any
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]  # no stubs installed
 from pydantic import BaseModel, Field, ValidationError
 
+from nightshift.agent.model_json import load_model_json
 from nightshift.contracts import (
     DIAGNOSIS_SCHEMA,
     FIX_ACTIONS,
@@ -62,7 +63,7 @@ def _parse(raw: dict[str, Any] | str) -> tuple[dict[str, Any] | None, str | None
     if len(raw) > MAX_RAW_CHARS:
         return None, "The answer is too long; reply with the JSON object only."
     try:
-        value = json.loads(_strip_fences(raw))
+        value = load_model_json(_strip_fences(raw))
     except ValueError:
         return None, "The answer is not valid JSON; reply with one JSON object only."
     if not isinstance(value, dict):

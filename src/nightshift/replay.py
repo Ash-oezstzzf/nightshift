@@ -32,7 +32,7 @@ from nightshift.sim import Simulator
 REPLAY_FORMAT = "nightshift-replay/1"
 RECORDER = "replay-recorder"
 RECORDER_NOTE = "Recorded run: the replay recorder approved the proposed fix."
-REPLAY_ID_RE = re.compile(r"^[a-z0-9-]{1,64}$")
+REPLAY_ID_RE = re.compile(r"^[a-z0-9-]{1,64}\Z")
 MAX_EVIDENCE = 500
 
 

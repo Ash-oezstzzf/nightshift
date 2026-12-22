@@ -38,6 +38,7 @@ from nightshift.agent.constrain import (
 )
 from nightshift.agent.injection import POSSIBLE_INJECTION, scan_value
 from nightshift.agent.llm import ModelError
+from nightshift.agent.model_json import load_model_json
 from nightshift.agent.prompts import (
     diagnosis_request,
     escape_angle,
@@ -76,9 +77,9 @@ _TOOL_TIMEOUT_MARGIN_S = 2.0
 StopReason = Literal["answer", "tool_budget", "step_budget", "token_budget", "time_budget", "error"]
 EventCallback = Callable[[str, dict[str, Any]], Awaitable[None] | None]
 
-# Order in which valid IDs are offered in the corrective retry: the strongest evidence first.
 Validator = Any  # a jsonschema validator instance (the package ships no type stubs)
 
+# Order in which valid IDs are offered in the corrective retry: the strongest evidence first.
 _KIND_ORDER = ("alert", "deploy", "rollback", "flag", "config", "restart", "scale", "metric", "log", "trace")
 
 
@@ -161,6 +162,12 @@ def wrap_result(tool: str, payload: dict[str, Any] | None, error: str | None = N
     return f'<tool_result tool="{tool}" trust="untrusted"{status}>{body}{note}</tool_result>'
 
 
+def shown_ids(payload: dict[str, Any] | None, content: str) -> list[str]:
+    """The evidence IDs of a result that are whole in the text the model was given. A long result is cut,
+    and nothing the model never saw may be cited."""
+    return sorted(i for i in collect_evidence_ids(payload) if json.dumps(i) in content) if payload else []
+
+
 def ollama_tools(specs: list[ToolSpec]) -> list[dict[str, Any]]:
     """The tool list in Ollama's function format, so the model sees the signatures."""
     return [
@@ -174,7 +181,7 @@ def _parse_object(text: str) -> dict[str, Any] | None:
     if s.startswith("```") and s.endswith("```") and len(s) >= 6:
         s = s[3:-3].removeprefix("json").strip()
     try:
-        value = json.loads(s)
+        value = load_model_json(s)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
@@ -354,6 +361,7 @@ class Investigator:
         except ModelError as exc:
             run.model_calls += 1
             raise _Stop("error", exc.message) from None
+        result.content = result.content.encode("utf-8", "replace").decode("utf-8")  # no lone surrogates
         run.model_calls += 1
         run.prompt_tokens += result.prompt_tokens
         run.last_prompt_tokens = result.prompt_tokens
@@ -522,7 +530,8 @@ class Investigator:
         run.tool_calls += 1
         payload = outcome.result if outcome.ok else None
         error = None if outcome.ok else (outcome.error or "the tool call failed")
-        ids = sorted(collect_evidence_ids(payload)) if payload is not None else []
+        content = wrap_result(tool, model_view(tool, payload), error)
+        ids = shown_ids(payload, content)
         for eid in ids:
             run.returned.setdefault(eid, None)
         if tool == "list_changes" and payload is not None:
@@ -532,9 +541,7 @@ class Investigator:
                 known.extend(v for v in seen if v not in known)
         flags = [POSSIBLE_INJECTION] if scan_value(payload if payload is not None else error) else []
         raw = json.dumps(payload if payload is not None else {"error": error}, ensure_ascii=False)
-        run.messages.append(
-            {"role": "tool", "tool_name": tool, "content": wrap_result(tool, model_view(tool, payload), error)}
-        )
+        run.messages.append({"role": "tool", "tool_name": tool, "content": content})
         calls = [f"{name} {arguments}" for name, _, arguments in (key.partition("|") for key in run.executed)]
         run.note = progress_note([escape_angle(c[:200]) for c in calls])
         base.ok, base.error = outcome.ok, error

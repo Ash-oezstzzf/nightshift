@@ -64,13 +64,13 @@ def test_c06_unknown_role_is_a_programming_error() -> None:
 
 async def test_c05_disabling_a_user_ends_their_sessions(client: httpx.AsyncClient, security: SecurityContext) -> None:
     await login(client, "otto")
-    security.disable_user("otto")
+    security.users.disable("otto")
     assert (await client.get("/api/v1/viewer")).status_code == 401
 
 
 async def test_c05_password_change_ends_sessions(client: httpx.AsyncClient, security: SecurityContext) -> None:
     await login(client, "otto")
-    security.set_user_password("otto", "a-brand-new-password")
+    security.users.set_password("otto", "a-brand-new-password")
     assert (await client.get("/api/v1/viewer")).status_code == 401
     await login(client, "otto", "a-brand-new-password")
 

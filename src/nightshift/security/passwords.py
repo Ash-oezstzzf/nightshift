@@ -1,8 +1,9 @@
 """Password hashing with scrypt from the standard library (C-01, C-02).
 
-Format: "scrypt$16384$8$1$<salt b64>$<hash b64>" with a 16-byte random salt and a 32-byte key. The
-parameters are stored with each hash so they can be raised later, but a stored hash may only use
-parameters inside safe bounds: a tampered file must not be able to make one login cost minutes.
+Format: "scrypt$32768$8$3$<salt b64>$<hash b64>" with a 16-byte random salt and a 32-byte key. The cost
+is a row of the ASVS 5.0 table (appendix C) and needs 32 MiB per check. The parameters are stored with
+each hash so they can be raised later, but a stored hash may only use parameters inside safe bounds: a
+tampered file must not be able to make one login cost minutes.
 
 Unknown or disabled users are checked against a dummy hash with the same parameters, so a failed
 login takes the same time whether or not the account exists (no user enumeration through timing).
@@ -16,10 +17,11 @@ import functools
 import hashlib
 import hmac
 import secrets
+from collections.abc import Iterable
 
-SCRYPT_N = 16_384
+SCRYPT_N = 32_768
 SCRYPT_R = 8
-SCRYPT_P = 1
+SCRYPT_P = 3
 SALT_BYTES = 16
 KEY_BYTES = 32
 MAXMEM = 64 * 1024 * 1024
@@ -27,19 +29,46 @@ MAXMEM = 64 * 1024 * 1024
 MIN_NEW_PASSWORD = 12
 MAX_PASSWORD = 128
 
+MIN_DISTINCT = 5
+MIN_OWN_LETTERS = 4  # letters left when common words are taken out
+
+# Rules instead of a list of leaked passwords: such lists have no clear licence, and few of their entries
+# reach 12 characters without being one of these words with digits around it.
+COMMON_WORDS = (
+    "qwertyuiop asdfghjkl qwertzuiop iloveyou password passwort administrator approver baseball changeme "
+    "computer football internet nightshift operator princess starwars sunshine superman trustno welcome "
+    "asdfgh batman dragon letmein master monkey oncall qwerty qwertz secret shadow summer winter spring "
+    "autumn viewer zxcvbnm zxcvbn abcdefgh abcdef abcd login admin guest hello shift night shop test user "
+    "root pass love abc qwe asd"
+).split()
+_LEET = str.maketrans("013457@$!", "oleastasi")
+
 _MAX_N = 1 << 17
 _MAX_R = 16
 _MAX_P = 4
 
 
 class PasswordPolicyError(ValueError):
-    """A new password does not meet the rules (12 to 128 characters)."""
+    """A new password does not meet the rules (length, and not easy to guess)."""
 
 
-def check_new_password(password: str) -> None:
-    """Raise PasswordPolicyError unless the password may be set (length only, per ASVS 5.0 6.2)."""
+def _own_letters(text: str, words: Iterable[str]) -> int:
+    for word in words:
+        text = text.replace(word, " ")
+    return sum(c.isalpha() for c in text)
+
+
+def check_new_password(password: str, *, username: str = "") -> None:
+    """Raise PasswordPolicyError unless the password may be set: 12 to 128 characters and not easy to
+    guess. No rule asks for kinds of characters (ASVS 5.0, 6.2.5)."""
     if not isinstance(password, str) or not MIN_NEW_PASSWORD <= len(password) <= MAX_PASSWORD:
         raise PasswordPolicyError(f"passwords must be {MIN_NEW_PASSWORD} to {MAX_PASSWORD} characters")
+    lowered = password.lower()
+    if len(set(lowered)) < MIN_DISTINCT:
+        raise PasswordPolicyError("this password repeats too few characters")
+    words = [*([username.lower()] if len(username) >= 3 else []), *COMMON_WORDS]
+    if min(_own_letters(lowered, words), _own_letters(lowered.translate(_LEET), words)) < MIN_OWN_LETTERS:
+        raise PasswordPolicyError("this password is a common word or number and too easy to guess")
 
 
 def generate_password() -> str:
@@ -51,9 +80,9 @@ def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, maxmem=MAXMEM, dklen=KEY_BYTES)
 
 
-def hash_password(password: str) -> str:
+def hash_password(password: str, *, username: str = "") -> str:
     """Hash a new password. The policy is checked here too so no weak password is ever stored."""
-    check_new_password(password)
+    check_new_password(password, username=username)
     salt = secrets.token_bytes(SALT_BYTES)
     digest = _scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
     return "$".join(

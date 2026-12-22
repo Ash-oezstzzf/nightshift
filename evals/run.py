@@ -24,10 +24,9 @@ from evals.harness import WriteWatch, build_context, run_agent
 from evals.metrics import by_split, summarise
 from evals.scenarios import THINK_TAG, SelectionError, SplitChoice, fingerprint, select
 from evals.scoring import ScenarioScore, score
-from nightshift.agent import OllamaChat, check_model
-from nightshift.agent.prompts import diagnosis_request, system_prompt
+from nightshift.agent import OllamaChat, check_model, constrain, loop, prompts
 from nightshift.config import ConfigError, Settings
-from nightshift.contracts import DIAGNOSIS_SCHEMA, ChatModel, InvestigationResult, Scenario
+from nightshift.contracts import DIAGNOSIS_SCHEMA, AlertContext, ChatModel, InvestigationResult, Scenario, tick_to_clock
 from nightshift.sim import SimError, Simulator, list_scenarios
 from nightshift.tools import ToolRegistry
 
@@ -80,9 +79,25 @@ def settings_for(args: argparse.Namespace) -> Settings:
 
 
 def prompt_fingerprint(settings: Settings) -> str:
-    """Changes when the prompts do, so held-out numbers can be tied to the prompts they measured."""
-    text = system_prompt(settings.step_mode) + diagnosis_request() + json.dumps(DIAGNOSIS_SCHEMA, sort_keys=True)
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    """Changes when anything the model is given by us changes: every message, the tool descriptions, the
+    answer grammar, the first look and the limits. Held-out numbers belong to one fingerprint."""
+    context = AlertContext(tick=60, clock=tick_to_clock(60), alerts=[], note="sample")
+    tools = [spec.model_dump(mode="json") for spec in ToolRegistry(Simulator(seed=settings.seed)).specs()]
+    sample = "log:auth:t1:1"
+    parts = [
+        prompts.system_prompt(settings.step_mode),
+        prompts.user_message(context, settings),
+        prompts.progress_note(["get_alerts {}"]),
+        prompts.diagnosis_request(),
+        prompts.retry_request(["sample"], [sample]),
+        DIAGNOSIS_SCHEMA,
+        constrain.next_step_schema(["get_alerts"], used=set(), repeated=set(), steps_left=9),
+        constrain.diagnosis_schema([sample], {"auth": ["v1.0.0"]}),
+        tools,
+        [loop.FIRST_LOOK, loop.FIRST_LOOK_REASON, loop.RESULT_CAP, settings.first_look],
+        [settings.num_ctx, settings.num_predict_step, settings.num_predict_answer, settings.max_total_tokens],
+    ]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 # --------------------------------------------------------------------------------------------------

@@ -32,9 +32,9 @@ from nightshift.security import (
 from nightshift.security.sessions import Session
 
 PASSWORDS = {
-    "vera": "viewer-password-123",
-    "otto": "operator-password-123",
-    "alma": "approver-password-123",
+    "vera": "viewer-meadow-417",
+    "otto": "operator-kettle-582",
+    "alma": "approver-lantern-936",
 }
 ROLES_BY_USER = {"vera": "viewer", "otto": "operator", "alma": "approver"}
 BASE_URL = "https://127.0.0.1"

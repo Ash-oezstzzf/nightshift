@@ -23,7 +23,7 @@ GOOD = "correct-horse-battery"
 def test_c01_hash_format_and_parameters() -> None:
     stored = hash_password(GOOD)
     parts = stored.split("$")
-    assert parts[:4] == ["scrypt", "16384", "8", "1"]
+    assert parts[:4] == ["scrypt", str(passwords.SCRYPT_N), "8", str(passwords.SCRYPT_P)]
     assert len(base64.b64decode(parts[4])) == 16
     assert len(base64.b64decode(parts[5])) == 32
     assert hash_password(GOOD) != stored  # random salt
@@ -46,8 +46,22 @@ def test_c01_policy_12_to_128(bad: str) -> None:
 
 
 def test_c01_policy_bounds_accepted() -> None:
-    check_new_password("x" * 12)
-    check_new_password("x" * 128)
+    check_new_password("copper lantn")
+    check_new_password("copper lantern  " * 8)
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["P@ssw0rd2026!", "nightshift-2026", "passwordpassword", "2026-12-23-0000", "alma-alma-2026", "Qwerty-Admin-1"],
+)
+def test_easy_passwords_are_refused(password: str) -> None:
+    with pytest.raises(PasswordPolicyError, match="easy to guess"):
+        check_new_password(password, username="alma")
+
+
+def test_generated_passwords_always_pass() -> None:
+    for _ in range(500):
+        check_new_password(generate_password(), username="alma")
 
 
 def test_c01_generated_passwords_are_long_and_random() -> None:

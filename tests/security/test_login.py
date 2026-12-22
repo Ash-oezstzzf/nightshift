@@ -83,7 +83,7 @@ async def test_c02_every_failure_is_one_generic_401(
 
 
 async def test_c02_disabled_user_gets_the_same_401(client: httpx.AsyncClient, security: SecurityContext) -> None:
-    security.disable_user("vera")
+    security.users.disable("vera")
     r = await client.post(LOGIN, json={"username": "vera", "password": PASSWORDS["vera"]})
     assert r.status_code == 401
     assert r.json()["error"]["message"] == LOGIN_FAILED_MESSAGE
