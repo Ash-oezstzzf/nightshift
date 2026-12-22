@@ -17,6 +17,9 @@ The first version. Nothing has been released yet.
   evidence checked in code, and flags for text that looks like prompt injection.
 - Fixes from a fixed list that run only after an approver accepts the exact proposal, followed by a
   recovery check and a postmortem.
+- Optional search by meaning over runbooks and past incidents: a Qdrant index in memory, an open embedding
+  model and an open reranker, compared with keyword search on labelled queries.
+- An optional LangGraph version of the investigation that reads the logs of the blamed service before it reports.
 - An API with an event stream, and an Angular web app with Live and Replay modes.
 - 55 scenarios with a held-out split, a scorer and two baselines without a model.
 - A Dockerfile, `compose.yaml` with a local model server, and `.env.example`.
