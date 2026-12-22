@@ -138,7 +138,7 @@ def fake_server() -> MCPServer:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings()
+    return Settings(first_look=False)  # scripted models: every step is theirs
 
 
 @pytest.fixture

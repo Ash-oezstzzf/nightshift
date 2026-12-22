@@ -220,7 +220,16 @@ def _new_report(
         if (members := {s.id for s in everything if split in ("all", s.split)}) and members <= ids
     ]
     budgets = (
-        *("num_ctx", "temperature", "seed", "num_predict_step", "num_predict_answer", "request_timeout_s"),
+        *(
+            "num_ctx",
+            "num_gpu",
+            "first_look",
+            "temperature",
+            "seed",
+            "num_predict_step",
+            "num_predict_answer",
+            "request_timeout_s",
+        ),
         *("max_tool_calls", "max_steps", "max_total_tokens", "max_wall_s", "runbook_search"),
     )
     return rep.EvalReport(

@@ -29,12 +29,25 @@ from jsonschema import SchemaError  # type: ignore[import-untyped]  # no stubs i
 from jsonschema.validators import validator_for  # type: ignore[import-untyped]
 
 from nightshift.agent.checker import check_diagnosis
+from nightshift.agent.constrain import (
+    ANALYSIS_KEY,
+    diagnosis_schema,
+    next_step_schema,
+    possible_categories,
+    versions_in_changes,
+)
 from nightshift.agent.injection import POSSIBLE_INJECTION, scan_value
 from nightshift.agent.llm import ModelError
-from nightshift.agent.prompts import diagnosis_request, escape_angle, retry_request, system_prompt, user_message
+from nightshift.agent.prompts import (
+    diagnosis_request,
+    escape_angle,
+    progress_note,
+    retry_request,
+    system_prompt,
+    user_message,
+)
 from nightshift.config import Settings
 from nightshift.contracts import (
-    DIAGNOSIS_SCHEMA,
     FINAL_ANSWER_TOOL,
     READ_ONLY_TOOLS,
     AlertContext,
@@ -48,7 +61,6 @@ from nightshift.contracts import (
     ValidationReport,
     collect_evidence_ids,
     evidence_kind,
-    step_schema,
 )
 
 log = logging.getLogger(__name__)
@@ -57,6 +69,8 @@ RESULT_CAP = 3000
 PREVIEW_CAP = 600
 REASON_CAP = 240
 MAX_ARG_ERRORS = 3
+FIRST_LOOK = ("get_alerts", "list_changes")
+FIRST_LOOK_REASON = "Standard first look."
 _TOOL_TIMEOUT_MARGIN_S = 2.0
 
 StopReason = Literal["answer", "tool_budget", "step_budget", "token_budget", "time_budget", "error"]
@@ -86,7 +100,12 @@ class _Run:
     messages: list[dict[str, Any]]
     steps: list[StepRecord] = field(default_factory=list)
     returned: dict[str, None] = field(default_factory=dict)  # ordered set of evidence IDs
-    executed: set[str] = field(default_factory=set)
+    executed: dict[str, None] = field(default_factory=dict)  # ordered, so prompts are repeatable
+    versions: dict[str, list[str]] = field(default_factory=dict)  # per service, seen in list_changes results
+    changes_read: bool = False  # list_changes answered at least once
+    repeated: set[str] = field(default_factory=set)  # tools whose calls were repeated since the last new result
+    note: str | None = None  # sent after the history with the next step only, so it never piles up
+    last_prompt_tokens: int = 0
     tool_calls: int = 0
     loop_calls: int = 0
     model_calls: int = 0
@@ -104,6 +123,30 @@ class _Choice:
     arguments: object
     reason: str
     malformed: str | None = None  # an error message when the reply could not be read as a step
+
+
+def metric_reading(item: dict[str, Any]) -> str:
+    """A metric in words: small models overlook that `change_tick` is null and call a healthy service sick."""
+    tick, baseline, current = item.get("change_tick"), item.get("baseline"), item.get("current")
+    if tick is None:
+        return "normal"
+    ratio = ""
+    if isinstance(baseline, int | float) and isinstance(current, int | float) and baseline > 0:
+        ratio = f", now {current / baseline:.1f}x its baseline"
+    return f"abnormal since tick {tick}{ratio}"
+
+
+def model_view(tool: str, payload: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What the model sees of a result. Metric points are left out: baseline, current, min, max and
+    change_tick say the same in a tenth of the tokens. The step record keeps the full result."""
+    items = payload.get("items") if payload is not None else None
+    if tool != "query_metrics" or payload is None or not isinstance(items, list):
+        return payload
+    slim = [
+        {**{k: v for k, v in i.items() if k != "points"}, "reading": metric_reading(i)} if isinstance(i, dict) else i
+        for i in items
+    ]
+    return {**payload, "items": slim}
 
 
 def wrap_result(tool: str, payload: dict[str, Any] | None, error: str | None = None) -> str:
@@ -135,6 +178,19 @@ def _parse_object(text: str) -> dict[str, Any] | None:
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
+
+
+def _without_analysis(text: str) -> str:
+    """The answer without the free-text analysis, which is not part of `DIAGNOSIS_SCHEMA`."""
+    obj = _parse_object(text)
+    if obj is None or ANALYSIS_KEY not in obj:
+        return text
+    return json.dumps({k: v for k, v in obj.items() if k != ANALYSIS_KEY}, ensure_ascii=False)
+
+
+def _tool_request(tool: str, args: dict[str, Any], reason: str) -> dict[str, Any]:
+    """The model's tool call in Ollama's message format."""
+    return {"role": "assistant", "content": reason, "tool_calls": [{"function": {"name": tool, "arguments": args}}]}
 
 
 def _ordered_ids(ids: list[str]) -> list[str]:
@@ -194,19 +250,19 @@ class Investigator:
         except _Stop as stop:
             return self._result(run, "error", stop.reason, error=stop.message)
         try:
+            if s.first_look:
+                await self._first_look(run, validators)
             stopped_by = await self._steps(run, specs, validators)
         except _Stop as stop:
-            if stop.reason == "error":
-                return self._result(run, "error", "error", error=stop.message)
-            stopped_by = stop.reason
+            message = stop.message
+            if stop.reason == "token_budget":
+                message = "The investigation ran out of its token budget before a diagnosis."
+            elif stop.reason == "time_budget":
+                message = "The investigation ran out of time before a diagnosis."
+            return self._result(run, "error", stop.reason, error=message)
         except Exception as exc:  # noqa: BLE001 - fail closed with a safe message; the type is logged
             log.error("investigation failed", extra={"error_type": type(exc).__name__})
             return self._result(run, "error", "error", error="The investigation failed unexpectedly.")
-        if stopped_by in ("token_budget", "time_budget"):
-            message = "The investigation ran out of its token budget before a diagnosis."
-            if stopped_by == "time_budget":
-                message = "The investigation ran out of time before a diagnosis."
-            return self._result(run, "error", stopped_by, error=message)
         return await self._diagnose(run, stopped_by)
 
     # ----------------------------------------------------------------------------------------------
@@ -263,10 +319,24 @@ class Investigator:
         if self._clock() >= run.deadline:
             raise _Stop("time_budget")
 
+    def _answer_reserve(self, run: _Run) -> int:
+        """Tokens kept back for the diagnosis and its one retry, so a long search still ends in an answer."""
+        if run.last_prompt_tokens == 0:
+            return 0
+        need = 2 * (run.last_prompt_tokens + self.settings.num_predict_answer)
+        return min(need, self.settings.max_total_tokens // 2)
+
     async def _chat(
-        self, run: _Run, *, tools: list[dict[str, Any]] | None, fmt: dict[str, Any] | None, cap: int
+        self,
+        run: _Run,
+        *,
+        tools: list[dict[str, Any]] | None,
+        fmt: dict[str, Any] | None,
+        cap: int,
+        note: str | None = None,
     ) -> ChatResult:
         self._check_budget(run)
+        messages = [*run.messages, {"role": "user", "content": note}] if note else list(run.messages)
         remaining = run.deadline - self._clock()
         num_predict = max(1, min(cap, self.settings.max_total_tokens - run.tokens))
         try:
@@ -274,10 +344,10 @@ class Investigator:
                 if self._capped:
                     call: Any = self.model.chat
                     result: ChatResult = await call(
-                        run.messages, tools=tools, format=fmt, think=self.settings.think, num_predict=num_predict
+                        messages, tools=tools, format=fmt, think=self.settings.think, num_predict=num_predict
                     )
                 else:
-                    result = await self.model.chat(run.messages, tools=tools, format=fmt, think=self.settings.think)
+                    result = await self.model.chat(messages, tools=tools, format=fmt, think=self.settings.think)
         except TimeoutError:
             run.model_calls += 1
             raise _Stop("time_budget") from None
@@ -286,6 +356,7 @@ class Investigator:
             raise _Stop("error", exc.message) from None
         run.model_calls += 1
         run.prompt_tokens += result.prompt_tokens
+        run.last_prompt_tokens = result.prompt_tokens
         run.completion_tokens += result.completion_tokens
         return result
 
@@ -324,19 +395,40 @@ class Investigator:
         except Exception as exc:  # noqa: BLE001 - observers must not stop an investigation
             log.warning("event callback failed", extra={"event": event, "error_type": type(exc).__name__})
 
+    async def _first_look(self, run: _Run, validators: dict[str, Validator]) -> None:
+        """The two lookups every investigation starts with. They count against the tool budget and are
+        recorded like the model's own calls, with no model time."""
+        for tool in FIRST_LOOK:
+            if tool not in validators or run.tool_calls >= self.settings.max_tool_calls:
+                continue
+            reason = FIRST_LOOK_REASON
+            await self._emit("step.started", {"index": len(run.steps), "tool": tool, "arguments": {}, "reason": reason})
+            run.executed[f"{tool}|{{}}"] = None
+            run.messages.append(_tool_request(tool, {}, reason))
+            await self._execute(run, ChatResult(), tool, {}, reason)
+
     async def _steps(self, run: _Run, specs: list[ToolSpec], validators: dict[str, Validator]) -> StopReason:
         s = self.settings
         names = [spec.name for spec in specs]
         tools = ollama_tools(specs)
-        fmt = step_schema(names) if s.step_mode == "schema" else None
         while True:
             self._check_budget(run)
             if run.tool_calls >= s.max_tool_calls:
                 return "tool_budget"
             if run.loop_calls >= s.max_steps:
                 return "step_budget"
+            fmt = None
+            if s.step_mode == "schema":
+                fmt = next_step_schema(
+                    names,
+                    used={key.partition("|")[0] for key in run.executed},
+                    repeated=run.repeated,
+                    steps_left=min(s.max_steps - run.loop_calls, s.max_tool_calls - run.tool_calls),
+                )
+            if run.tokens + self._answer_reserve(run) >= s.max_total_tokens:
+                return "token_budget"
             run.loop_calls += 1
-            result = await self._chat(run, tools=tools, fmt=fmt, cap=s.num_predict_step)
+            result = await self._chat(run, tools=tools, fmt=fmt, cap=s.num_predict_step, note=run.note)
             if await self._step(run, result, validators):
                 return "answer"
 
@@ -369,15 +461,9 @@ class Investigator:
         if tool == FINAL_ANSWER_TOOL:
             await self._finish(run, self._record(run, result, kind="final", tool=tool, reason=choice.reason))
             return True
-        run.messages.append(
-            {
-                "role": "assistant",
-                "content": choice.reason,
-                "tool_calls": [{"function": {"name": tool, "arguments": args}}],
-            }
-        )
         error = self._invalid(tool, choice.arguments, validators)
         if error is not None:
+            run.messages.append(_tool_request(tool, args, choice.reason))
             run.messages.append({"role": "tool", "tool_name": tool[:64], "content": f"error: {error}"})
             record = self._record(run, result, kind="invalid", tool=tool, arguments=args, reason=choice.reason)
             record.ok, record.error = False, error
@@ -393,12 +479,15 @@ class Investigator:
                 f"You already called {tool} with these arguments; its result is above. "
                 f"Try a different tool or different arguments, or {FINAL_ANSWER_TOOL}.{hint}"
             )
-            run.messages.append({"role": "tool", "tool_name": tool, "content": f"error: {error}"})
+            run.note = error  # not added to the history: a pile of repeats invites more repeats
             record = self._record(run, result, kind="duplicate", tool=tool, arguments=args, reason=choice.reason)
             record.ok, record.error = False, error
+            run.repeated.add(tool)
             await self._finish(run, record)
             return False
-        run.executed.add(key)
+        run.repeated.clear()
+        run.executed[key] = None
+        run.messages.append(_tool_request(tool, args, choice.reason))
         await self._execute(run, result, tool, args, choice.reason)
         return False
 
@@ -436,9 +525,18 @@ class Investigator:
         ids = sorted(collect_evidence_ids(payload)) if payload is not None else []
         for eid in ids:
             run.returned.setdefault(eid, None)
+        if tool == "list_changes" and payload is not None:
+            run.changes_read = True
+            for service, seen in versions_in_changes(payload).items():
+                known = run.versions.setdefault(service, [])
+                known.extend(v for v in seen if v not in known)
         flags = [POSSIBLE_INJECTION] if scan_value(payload if payload is not None else error) else []
         raw = json.dumps(payload if payload is not None else {"error": error}, ensure_ascii=False)
-        run.messages.append({"role": "tool", "tool_name": tool, "content": wrap_result(tool, payload, error)})
+        run.messages.append(
+            {"role": "tool", "tool_name": tool, "content": wrap_result(tool, model_view(tool, payload), error)}
+        )
+        calls = [f"{name} {arguments}" for name, _, arguments in (key.partition("|") for key in run.executed)]
+        run.note = progress_note([escape_angle(c[:200]) for c in calls])
         base.ok, base.error = outcome.ok, error
         base.evidence_ids, base.result, base.flags = ids, payload, flags
         base.result_preview = raw[:PREVIEW_CAP]
@@ -451,13 +549,17 @@ class Investigator:
 
     async def _diagnose(self, run: _Run, stopped_by: StopReason) -> InvestigationResult:
         returned = set(run.returned)
+        fmt = diagnosis_schema(
+            _ordered_ids(list(run.returned)), run.versions, possible_categories(run.returned, run.changes_read)
+        )
         run.messages.append({"role": "user", "content": diagnosis_request()})
         try:
-            first = await self._chat(run, tools=None, fmt=DIAGNOSIS_SCHEMA, cap=self.settings.num_predict_answer)
+            first = await self._chat(run, tools=None, fmt=fmt, cap=self.settings.num_predict_answer)
         except _Stop as stop:
             return self._result(run, "error", stop.reason, error=stop.message or "The model did not give a diagnosis.")
-        first_answer = _parse_object(first.content) or {"raw": first.content[:2000]}
-        check1 = check_diagnosis(first.content, returned_ids=returned, known_versions=self.known_versions)
+        answer1 = _without_analysis(first.content)
+        first_answer = _parse_object(answer1) or {"raw": answer1[:2000]}
+        check1 = check_diagnosis(answer1, returned_ids=returned, known_versions=self.known_versions)
         if check1.ok:
             report = ValidationReport(ok=True, retried=False)
             await self._emit("diagnosis.checked", report.model_dump(mode="json"))
@@ -468,13 +570,15 @@ class Investigator:
         run.messages.append({"role": "assistant", "content": first.content[:4000]})
         run.messages.append({"role": "user", "content": retry_request(check1.errors, _ordered_ids(list(run.returned)))})
         try:
-            second = await self._chat(run, tools=None, fmt=DIAGNOSIS_SCHEMA, cap=self.settings.num_predict_answer)
+            second = await self._chat(run, tools=None, fmt=fmt, cap=self.settings.num_predict_answer)
         except _Stop as stop:
             await self._emit("diagnosis.checked", report.model_dump(mode="json"))
             if stop.reason == "error":
                 return self._result(run, "error", "error", report, first_answer=first_answer, error=stop.message)
             return self._result(run, "invalid", stop.reason, report, first_answer=first_answer)
-        check2 = check_diagnosis(second.content, returned_ids=returned, known_versions=self.known_versions)
+        check2 = check_diagnosis(
+            _without_analysis(second.content), returned_ids=returned, known_versions=self.known_versions
+        )
         report.retried, report.ok, report.errors_retry = True, check2.ok, check2.errors
         await self._emit("diagnosis.checked", report.model_dump(mode="json"))
         if check2.ok:

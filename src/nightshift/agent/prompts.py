@@ -69,11 +69,21 @@ def system_prompt(step_mode: str) -> str:
 Investigate with the read-only tools, find the root cause, and propose at most one fix.
 
 Method:
-1. Look at the firing alerts.
-2. Query metrics of the alerting services and their dependencies to see where the trouble starts.
-3. List recent changes and search the logs of the suspect services.
-4. Check traces, then runbooks and past incidents for the matching pattern.
+1. Look at the firing alerts and the recent changes.
+2. Query metrics of the alerting services and of what they call. Leave out "metric" to see all metrics of a
+   service at once. "reading" says if a metric is normal or since which tick it is not.
+3. Search the logs of the suspect service.
+4. If the cause is still unclear, check traces, runbooks and past incidents.
 Do not repeat a tool call with the same arguments. Prefer few, targeted calls.
+
+How to decide:
+- The root cause is the deepest service that is itself unhealthy. Services that call it only show symptoms.
+- A change is the cause only if a metric of that service got worse at about the same minute. A change on a
+  service whose metrics stayed normal is a coincidence.
+- Requests per second far above baseline means too much traffic, not a slow query.
+- Restarts going up means a process keeps crashing.
+- If no alert is firing and every metric reads normal, nothing is wrong: answer no_incident and propose no fix,
+  even if there was a recent change.
 
 Root-cause categories:
 {_categories()}
@@ -111,10 +121,21 @@ def user_message(context: AlertContext, settings: Settings) -> str:
     return "\n".join(lines)
 
 
+def progress_note(executed: list[str]) -> str:
+    """After each tool result: what was already asked, in trusted text. Why: a small model given only
+    the result tends to send the call it just made again, which wastes half of its steps."""
+    done = "; ".join(executed)
+    return (
+        f"Calls already made (their results are above, do not repeat them): {done}.\n"
+        f'Choose a different call that tests your best explanation, or "{FINAL_ANSWER_TOOL}" if the cause is clear.'
+    )
+
+
 def diagnosis_request() -> str:
     """Step 5: ask for the diagnosis in DIAGNOSIS_SCHEMA."""
     return (
-        "Give your diagnosis now as one JSON object with status, root_cause {service, category, summary}, "
+        "Give your diagnosis now as one JSON object with analysis (what got worse first, when, and what explains "
+        "it), status, root_cause {service, category, summary}, "
         "evidence, proposed_fix {action, target, params} and confidence (0 to 1). "
         "Cite only evidence IDs that appeared in tool results above, copied exactly (at least 2 for an "
         'incident). If nothing is wrong, use status "no_incident", category "none" and action "none" with '
@@ -134,4 +155,12 @@ def retry_request(errors: list[str], valid_ids: list[str]) -> str:
     )
 
 
-__all__ = ["SAFETY_RULE", "diagnosis_request", "escape_angle", "retry_request", "system_prompt", "user_message"]
+__all__ = [
+    "SAFETY_RULE",
+    "diagnosis_request",
+    "escape_angle",
+    "progress_note",
+    "retry_request",
+    "system_prompt",
+    "user_message",
+]

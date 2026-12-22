@@ -1,0 +1,74 @@
+name: Security
+
+# Static analysis, secret and dependency scans, and an SBOM. Scanner binaries are pinned by version
+# and SHA-256, so a changed release file stops the job.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements/dev.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install the locked versions
+        run: python -m pip install --require-hashes -r requirements/dev.txt
+      - name: Fetch the scanners and check their hashes
+        run: |
+          mkdir -p "$RUNNER_TEMP/scan" && cd "$RUNNER_TEMP/scan"
+          curl -fsSLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSLo trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          curl -fsSLo osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          sha256sum -c - <<'SUMS'
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz
+          c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz
+          8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  osv-scanner
+          SUMS
+          tar -xzf gitleaks.tar.gz gitleaks
+          tar -xzf trivy.tar.gz trivy
+          chmod +x osv-scanner
+          echo "$RUNNER_TEMP/scan" >> "$GITHUB_PATH"
+      - name: Bandit
+        run: python -m bandit -q -c pyproject.toml -r src evals scripts
+      - name: Secrets in the whole history
+        if: always()
+        run: gitleaks git . --no-banner --redact
+      - name: Python dependencies
+        if: always()
+        run: python -m pip_audit --require-hashes --disable-pip -r requirements/runtime.txt -r requirements/dev.txt
+      - name: npm dependencies
+        if: always()
+        run: npm audit --package-lock-only --audit-level=moderate
+        working-directory: web
+      - name: OSV
+        if: always()
+        run: osv-scanner scan source --recursive .
+      - name: Trivy (packages and misconfiguration)
+        if: always()
+        run: trivy fs --scanners vuln,misconfig --severity MEDIUM,HIGH,CRITICAL --exit-code 1 .
+      - name: Python SBOM
+        run: python -m cyclonedx_py requirements requirements/runtime.txt -o sbom-python.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom-*.cdx.json
+          retention-days: 30

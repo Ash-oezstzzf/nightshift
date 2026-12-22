@@ -8,10 +8,10 @@ from typing import Any, Literal
 
 from evals.harness import build_context
 from nightshift.agent import FakeChat
+from nightshift.agent.loop import FIRST_LOOK, FIRST_LOOK_REASON
 from nightshift.agent.prompts import user_message
 from nightshift.config import Settings
 from nightshift.contracts import (
-    DIAGNOSIS_SCHEMA,
     SERVICES,
     ChatResult,
     Diagnosis,
@@ -116,6 +116,11 @@ def _answer(scenario: Scenario, kind: Kind, registry: ToolRegistry) -> dict[str,
     return diagnosis(service, "bad_deploy", action="restart_service", evidence=ids[:3]).model_dump(mode="json")
 
 
+def first_looks(messages: list[dict[str, Any]]) -> int:
+    """Lookups the loop made itself before asking the model for a step."""
+    return sum(1 for m in messages if m["role"] == "assistant" and m["content"] == FIRST_LOOK_REASON)
+
+
 def scripted_agent(scenarios: Sequence[Scenario], kind: Kind, settings: Settings | None = None) -> FakeChat:
     """A FakeChat that recognises the scenario from the user message, calls its tools and answers."""
     settings = settings or Settings()
@@ -131,11 +136,13 @@ def scripted_agent(scenarios: Sequence[Scenario], kind: Kind, settings: Settings
         fmt: dict[str, Any] | None,
         think: bool,
     ) -> ChatResult:
-        calls, answer = plans[messages[1]["content"]]
-        if fmt == DIAGNOSIS_SCHEMA:
+        planned, answer = plans[messages[1]["content"]]
+        looked = first_looks(messages) > 0
+        calls = [c for c in planned if not (looked and c[0] in FIRST_LOOK and not c[1])]
+        if fmt is not None and "root_cause" in fmt["properties"]:
             body: dict[str, Any] = answer
         else:
-            done = sum(1 for m in messages if m["role"] == "tool")
+            done = sum(1 for m in messages if m["role"] == "tool") - first_looks(messages)
             name, args = calls[done] if done < len(calls) else ("final_answer", {})
             body = {"reason": "r", "tool": name, "arguments": args}
         return ChatResult(content=json.dumps(body), prompt_tokens=50, completion_tokens=5, duration_ms=1.0)

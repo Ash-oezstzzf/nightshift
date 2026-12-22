@@ -24,6 +24,7 @@ from fastapi import FastAPI
 
 from nightshift import config
 from nightshift.agent.llm import FakeChat, ModelError
+from nightshift.agent.loop import FIRST_LOOK_REASON
 from nightshift.api import create_app
 from nightshift.api.incidents import IncidentManager
 from nightshift.config import Settings
@@ -77,7 +78,8 @@ class ScriptedModel:
             return ChatResult(content=json.dumps(NARRATIVE))
         if "root_cause" in props:
             return ChatResult(content=json.dumps(self.diagnosis(messages)))
-        used = sum(1 for m in messages if m.get("role") == "tool")
+        first_looks = sum(1 for m in messages if m.get("content") == FIRST_LOOK_REASON)
+        used = sum(1 for m in messages if m.get("role") == "tool") - first_looks
         tool = self.plan[used] if used < len(self.plan) else "final_answer"
         return ChatResult(content=json.dumps({"reason": "look", "tool": tool, "arguments": {}}))
 

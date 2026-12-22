@@ -68,6 +68,7 @@ class Settings:
     think: bool = False
     step_mode: Literal["schema", "native"] = "schema"
     num_ctx: int = 8192
+    num_gpu: int = -1  # model layers on the GPU; -1 lets Ollama decide (it can be too careful on 4 GB cards)
     temperature: float = 0.0
     seed: int = 42
     request_timeout_s: float = 180.0  # one model call
@@ -78,6 +79,7 @@ class Settings:
     # Agent budgets (LLM10: unbounded consumption)
     max_tool_calls: int = 12
     max_steps: int = 16  # model calls in the loop, including rejected steps
+    first_look: bool = True  # fetch the alerts and recent changes before the first model step
     max_total_tokens: int = 60_000  # prompt + completion across one investigation
     max_wall_s: int = 600  # one investigation
     tool_timeout_s: float = 10.0  # one MCP tool call
@@ -147,8 +149,11 @@ class Settings:
             think=_bool("NIGHTSHIFT_THINK", d.think),
             step_mode="native" if step_mode == "native" else "schema",
             num_ctx=_int("NIGHTSHIFT_NUM_CTX", d.num_ctx, 2048, 32_768),
+            num_gpu=_int("NIGHTSHIFT_NUM_GPU", d.num_gpu, -1, 999),
+            request_timeout_s=_int("NIGHTSHIFT_REQUEST_TIMEOUT_S", int(d.request_timeout_s), 5, 1_800),
             seed=_int("NIGHTSHIFT_SEED", d.seed, 0, 2**31 - 1),
             max_tool_calls=_int("NIGHTSHIFT_MAX_TOOL_CALLS", d.max_tool_calls, 1, 30),
+            first_look=_bool("NIGHTSHIFT_FIRST_LOOK", d.first_look),
             max_steps=_int("NIGHTSHIFT_MAX_STEPS", d.max_steps, 1, 40),
             max_total_tokens=_int("NIGHTSHIFT_MAX_TOTAL_TOKENS", d.max_total_tokens, 1_000, 500_000),
             max_wall_s=_int("NIGHTSHIFT_MAX_WALL_S", d.max_wall_s, 10, 3_600),

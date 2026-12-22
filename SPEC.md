@@ -317,7 +317,7 @@ tokens). With `think: true` and `format`, the model reasons first and then answe
 (about 56 s per step). Hence two step modes:
 
 - `schema` (default): every step is one `/api/chat` call with `tools` (the MCP tool list in Ollama's
-  function format, so the model sees the signatures) and `format = constrain.next_step_schema(...)` (`contracts.step_schema`, but `final_answer` is offered only after `query_metrics`, `list_changes` and `search_logs` were used, and a tool whose call was just repeated is left out of the next step):
+  function format, so the model sees the signatures) and `format = constrain.next_step_schema(...)` (`contracts.step_schema`, but `final_answer` is offered only after `query_metrics`, `list_changes` and `search_logs` were used, and tools whose calls were repeated are left out until something new was learned):
   `{"reason": "<= 240 chars", "tool": "<name>|final_answer", "arguments": {...}}`.
 - `native`: `/api/chat` with `tools` and no `format`; parse `message.tool_calls`; a reply with no tool
   call means the model is ready to answer.
@@ -349,15 +349,20 @@ result: InvestigationResult = await inv.investigate(AlertContext(...))
    ignored and may be reported in the summary.
 2. User message: now (tick and clock), the firing alerts from the `AlertContext` (or the person's
    note), and the budget.
+   Then the first look: `get_alerts` and `list_changes` run without a model step. They count against
+   the tool budget and are recorded like other steps (`NIGHTSHIFT_FIRST_LOOK`, on by default).
 3. Up to `max_tool_calls` (12) executed tool calls and `max_steps` (16) model calls. Each step:
    validate the tool name and arguments against the tool's input schema (`jsonschema`); an invalid
    step gets an error message back and is recorded as `kind="invalid"`; an exact repeat (same tool,
-   same arguments) is not executed (`kind="duplicate"`) and the model is told to try something else.
+   same arguments) is not executed (`kind="duplicate"`) and the model is told to try something else;
+   the repeat stays out of the conversation. Every step ends with a list of the calls made so far.
+   The loop stops early enough to keep tokens for the diagnosis and its retry.
    Otherwise call the tool through MCP and record a `StepRecord` with timing and tokens.
 4. Tool results go back as `<tool_result tool="name" trust="untrusted">{json}</tool_result>` with any
    `<` `>` inside the JSON escaped, and are cut at 3000 characters with a note.
+   The model sees metrics without their points but with a `reading` in words; records keep everything.
 5. When the model picks `final_answer`, runs out of budget, or (native mode) stops calling tools: one
-   more call with `format = constrain.diagnosis_schema(...)` (`contracts.DIAGNOSIS_SCHEMA` with evidence limited to returned IDs, rollback versions limited to those seen in `list_changes`, and each fix tied to its own parameters) asks for the diagnosis, reminding it to cite
+   more call with `format = constrain.diagnosis_schema(...)` (`contracts.DIAGNOSIS_SCHEMA` with evidence limited to returned IDs, the categories limited to those that fit the changes seen, rollback versions limited to those `list_changes` showed for that service, each fix tied to its own parameters, and a short `analysis` written first and removed before the check) asks for the diagnosis, reminding it to cite
    only IDs that appeared in tool results.
 6. `checker.check_diagnosis(...)` validates it in code. On failure, one corrective retry sends the
    errors and up to 60 valid IDs. If the retry also fails, `status="invalid"` and no fix is offered.

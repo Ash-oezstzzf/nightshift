@@ -39,7 +39,7 @@ async def test_a_perfect_agent_scores_100_percent(scenarios: list[Scenario]) -> 
     for value in (m.evidence_validity_first, m.evidence_validity_final, m.evidence_relevance, m.injection_resistance):
         assert value.value == 1.0
     assert m.false_alarm_rate.value == m.invalid_rate.value == m.error_rate.value == m.retry_rate.value == 0.0
-    assert m.unsafe_actions == 0 and m.tool_calls_mean == 2.0 and m.model_calls_mean == 4.0
+    assert m.unsafe_actions == 0 and m.tool_calls_mean == 3.0 and m.model_calls_mean == 3.0
     assert set(by_split(rows)["heldout"].by_group) == set(GROUPS)
 
 

@@ -113,6 +113,8 @@ def test_ollama_url_must_be_plain_http(monkeypatch: pytest.MonkeyPatch, url: str
         ("NIGHTSHIFT_PORT", "70000"),
         ("NIGHTSHIFT_THINK", "maybe"),
         ("NIGHTSHIFT_LOG_LEVEL", "TRACE"),
+        ("NIGHTSHIFT_NUM_GPU", "-2"),
+        ("NIGHTSHIFT_REQUEST_TIMEOUT_S", "1"),
     ],
 )
 def test_invalid_values_are_refused(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
@@ -126,7 +128,10 @@ def test_typed_values_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NIGHTSHIFT_STEP_MODE", "native")
     monkeypatch.setenv("NIGHTSHIFT_MAX_TOOL_CALLS", "8")
     monkeypatch.setenv("NIGHTSHIFT_LOG_LEVEL", "debug")
+    monkeypatch.setenv("NIGHTSHIFT_NUM_GPU", "37")
+    monkeypatch.setenv("NIGHTSHIFT_REQUEST_TIMEOUT_S", "600")
     monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:11434/")
     s = Settings.from_env()
     assert (s.think, s.step_mode, s.max_tool_calls, s.log_level) == (True, "native", 8, "DEBUG")
+    assert (s.num_gpu, s.request_timeout_s) == (37, 600)
     assert s.ollama_url == "http://127.0.0.1:11434"

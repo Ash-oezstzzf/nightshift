@@ -34,7 +34,8 @@ jobs:
       - name: Install Nightshift
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -e .
+          .venv/bin/python -m pip install --require-hashes -r requirements/dev.txt
+          .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
       - name: Install Ollama
         run: |
           curl --fail --silent --show-error --location --proto '=https' --retry 3 \

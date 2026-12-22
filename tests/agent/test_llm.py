@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -269,3 +270,8 @@ async def test_fake_chat_with_sync_and_async_functions() -> None:
 
     assert (await FakeChat(sync).chat([{}], think=True)).content == "1:True"
     assert (await FakeChat(async_, name="f2").chat([])).content == "async"
+
+
+def test_gpu_layers_are_sent_only_when_set() -> None:
+    assert "num_gpu" not in OllamaChat(SETTINGS).build_request([])["options"]
+    assert OllamaChat(replace(SETTINGS, num_gpu=37)).build_request([])["options"]["num_gpu"] == 37

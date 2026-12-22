@@ -32,7 +32,7 @@ async def investigate(server: MCPServer, model: Any, context: AlertContext, sett
 
 
 async def test_c22_tool_budget(fake_server: MCPServer, context: AlertContext) -> None:
-    settings = Settings(max_tool_calls=2)
+    settings = Settings(first_look=False, max_tool_calls=2)
     model = FakeChat([step("get_alerts"), step("list_changes"), answer(diagnosis())])
     result = await investigate(fake_server, model, context, settings)
     assert result.stopped_by == "tool_budget" and result.tool_calls == 2
@@ -41,7 +41,7 @@ async def test_c22_tool_budget(fake_server: MCPServer, context: AlertContext) ->
 
 
 async def test_c22_step_budget_counts_rejected_steps(fake_server: MCPServer, context: AlertContext) -> None:
-    settings = Settings(max_steps=3)
+    settings = Settings(first_look=False, max_steps=3)
     model = FakeChat([step("nope"), step("get_alerts"), step("get_alerts"), answer(diagnosis(TWO_ALERTS))])
     result = await investigate(fake_server, model, context, settings)
     assert result.stopped_by == "step_budget" and result.status == "diagnosed"
@@ -50,7 +50,7 @@ async def test_c22_step_budget_counts_rejected_steps(fake_server: MCPServer, con
 
 
 async def test_c22_token_budget_ends_without_a_diagnosis(fake_server: MCPServer, context: AlertContext) -> None:
-    settings = Settings(max_total_tokens=1000)
+    settings = Settings(first_look=False, max_total_tokens=1000)
     model = FakeChat([step("get_alerts", prompt_tokens=900, completion_tokens=150), answer(diagnosis())])
     result = await investigate(fake_server, model, context, settings)
     assert result.stopped_by == "token_budget" and result.status == "error"
@@ -60,7 +60,7 @@ async def test_c22_token_budget_ends_without_a_diagnosis(fake_server: MCPServer,
 
 
 async def test_c22_token_budget_skips_the_retry(fake_server: MCPServer, context: AlertContext) -> None:
-    settings = Settings(max_total_tokens=1000)
+    settings = Settings(first_look=False, max_total_tokens=1000)
     script = [step("get_alerts"), step("final_answer"), answer(diagnosis(["trace:t1:1"]), prompt_tokens=1000)]
     model = FakeChat(script)
     result = await investigate(fake_server, model, context, settings)
@@ -75,7 +75,7 @@ async def test_c22_wall_time_budget_between_steps(fake_server: MCPServer, contex
         clock.now += 400  # each model call takes 400 simulated seconds
         return step("get_alerts") if len(messages) == 2 else step("list_changes")
 
-    settings = Settings(max_wall_s=600)
+    settings = Settings(first_look=False, max_wall_s=600)
     model = FakeChat(slow)
     result = await investigate(fake_server, model, context, settings, clock=clock)
     assert result.stopped_by == "time_budget" and result.status == "error"
@@ -96,7 +96,7 @@ async def test_c22_t29_a_hung_model_call_is_cut_at_the_wall_time(fake_server: MC
         await asyncio.sleep(30)
         return step("list_changes")
 
-    settings = Settings(max_wall_s=600)
+    settings = Settings(first_look=False, max_wall_s=600)
     result = await asyncio.wait_for(investigate(fake_server, FakeChat(hang), context, settings, clock=clock), 5)
     assert result.stopped_by == "time_budget" and result.status == "error" and result.model_calls == 2
 
@@ -111,7 +111,7 @@ async def test_c22_time_runs_out_during_the_diagnosis(fake_server: MCPServer, co
         await asyncio.sleep(30)
         return answer(diagnosis())
 
-    settings = Settings(max_wall_s=600)
+    settings = Settings(first_look=False, max_wall_s=600)
     result = await asyncio.wait_for(investigate(fake_server, FakeChat(script), context, settings, clock=clock), 5)
     assert result.status == "error" and result.stopped_by == "time_budget" and result.diagnosis is None
 
@@ -129,7 +129,7 @@ class SlowTools:
 
 
 async def test_c22_loop_guards_tool_calls_with_its_own_timeout(context: AlertContext) -> None:
-    settings = Settings(tool_timeout_s=0.05)
+    settings = Settings(first_look=False, tool_timeout_s=0.05)
     model = FakeChat([step("list_services"), step("final_answer"), answer(diagnosis()), answer(diagnosis())])
     result = await Investigator(model, SlowTools(10), settings).investigate(context)
     assert result.steps[0].kind == "tool_call" and result.steps[0].error == "the tool did not answer in time"
@@ -137,7 +137,7 @@ async def test_c22_loop_guards_tool_calls_with_its_own_timeout(context: AlertCon
 
 async def test_c22_time_runs_out_during_a_tool_call(context: AlertContext) -> None:
     clock = Clock()
-    settings = Settings(max_wall_s=600, tool_timeout_s=60)
+    settings = Settings(first_look=False, max_wall_s=600, tool_timeout_s=60)
 
     def move(messages: Any, tools: Any, fmt: Any, think: bool) -> ChatResult:
         clock.now += 599.9  # the step itself leaves 0.1 s for the tool call

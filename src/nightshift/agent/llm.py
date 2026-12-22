@@ -174,6 +174,8 @@ class OllamaChat:
         """The JSON body for one call (separate so tests can check its exact shape)."""
         s = self.settings
         options: dict[str, Any] = {"temperature": s.temperature, "seed": s.seed, "num_ctx": s.num_ctx}
+        if s.num_gpu >= 0:
+            options["num_gpu"] = s.num_gpu
         if num_predict is not None:
             options["num_predict"] = num_predict
         body: dict[str, Any] = {
