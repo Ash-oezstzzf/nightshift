@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+LOGS_REASON = "Second look: read the logs of the suspected service."
+PAST_REASON = "Second look: find similar past incidents."
 MAX_PATTERNS = 3
 MAX_QUERY_CHARS = 200  # the longest query the search tools accept
 

@@ -24,7 +24,7 @@ from evals.harness import WriteWatch, build_context, run_agent
 from evals.metrics import by_split, summarise
 from evals.scenarios import THINK_TAG, SelectionError, SplitChoice, fingerprint, select
 from evals.scoring import ScenarioScore, score
-from nightshift.agent import OllamaChat, check_model, constrain, loop, prompts
+from nightshift.agent import OllamaChat, check_model, constrain, loop, prompts, recall
 from nightshift.config import ConfigError, Settings
 from nightshift.contracts import DIAGNOSIS_SCHEMA, AlertContext, ChatModel, InvestigationResult, Scenario, tick_to_clock
 from nightshift.sim import SimError, Simulator, list_scenarios
@@ -97,6 +97,8 @@ def prompt_fingerprint(settings: Settings) -> str:
         [loop.FIRST_LOOK, loop.FIRST_LOOK_REASON, loop.RESULT_CAP, settings.first_look],
         [settings.num_ctx, settings.num_predict_step, settings.num_predict_answer, settings.max_total_tokens],
     ]
+    if settings.agent == "graph" and settings.second_look:
+        parts.append([prompts.second_look_request("auth"), recall.LOGS_REASON, recall.PAST_REASON])
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
 
 

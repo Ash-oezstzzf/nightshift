@@ -97,10 +97,10 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Summaries are written by people and may be wrong."
     ),
     "search_past_incidents": (
-        "Search over past incident postmortems. The same symptoms can have different causes, "
+        "Keyword search over past incident postmortems. The same symptoms can have different causes, "
         "so confirm with this incident's own evidence."
     ),
-    "search_runbooks": "Search over runbook sections (symptoms, checks, mitigation, follow-up).",
+    "search_runbooks": "Keyword search over runbook sections (symptoms, checks, mitigation, follow-up).",
 }
 
 

@@ -13,9 +13,10 @@ from langsmith.utils import tracing_is_enabled
 from mcp.server.mcpserver import MCPServer
 
 from nightshift.agent import Investigator, investigator_class
-from nightshift.agent.graph import LOGS_REASON, SECOND_LOOK_CALLS, GraphInvestigator
+from nightshift.agent.graph import SECOND_LOOK_CALLS, GraphInvestigator
 from nightshift.agent.llm import FakeChat, ModelError
 from nightshift.agent.mcp_client import MCPToolClient
+from nightshift.agent.recall import LOGS_REASON
 from nightshift.config import ConfigError, Settings
 from nightshift.contracts import AlertContext, InvestigationResult
 from tests.agent.conftest import ALERT_ID, CHECKOUT_LOG_ID, DEPLOY_ID, answer, diagnosis, step

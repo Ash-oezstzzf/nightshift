@@ -25,12 +25,10 @@ from langsmith import tracing_context
 
 from nightshift.agent.loop import Investigator, StopReason, Validator, _Answer, _Planned, _Run, _Stop
 from nightshift.agent.prompts import second_look_request
-from nightshift.agent.recall import recall_query
+from nightshift.agent.recall import LOGS_REASON, PAST_REASON, recall_query
 from nightshift.contracts import InvestigationResult, ToolSpec, ValidationReport
 
 SECOND_LOOK_CALLS = 3
-LOGS_REASON = "Second look: read the logs of the suspected service."
-PAST_REASON = "Second look: find similar past incidents."
 
 
 class State(TypedDict, total=False):
