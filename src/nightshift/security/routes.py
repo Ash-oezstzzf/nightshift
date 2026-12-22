@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nightshift.contracts import AuditEntry, SessionInfo
 from nightshift.security.audit import AuditError
 from nightshift.security.deps import (
+    OptionalSessionDep,
     SecurityDep,
     SessionDep,
     client_ip,
@@ -115,9 +116,11 @@ def auth_router() -> APIRouter:
         )
         return response
 
-    @router.get("/auth/session", response_model=SessionInfo)
-    def current_session(session: SessionDep) -> SessionInfo:
-        return session.info()
+    @router.get("/auth/session", response_model=SessionInfo | None)
+    def current_session(session: OptionalSessionDep) -> SessionInfo | None:
+        """The session, or null. Not signed in is a normal answer here, not an error: the web app asks
+        on every load, and a 401 would fill the browser console. It says nothing about why."""
+        return session.info() if session else None
 
     return router
 

@@ -1,0 +1,12 @@
+/dist
+/coverage
+/.angular
+/node_modules
+/package-lock.json
+/screenshots
+/test-results
+/playwright-report
+# Owned by the lead: the token values are a contract
+/src/styles/tokens.css
+# Generated from the fixtures, or recorded by scripts/record_replays.py
+/public/replays

@@ -5,9 +5,15 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:pages": "ng build --configuration production,pages && node scripts/pages-404.mjs",
     "watch": "ng build --watch --configuration development",
+    "mock": "node scripts/mock-api.mjs",
+    "replays:sample": "node scripts/build-sample-replays.mjs",
     "test": "ng test",
-    "lint": "ng lint"
+    "test:ci": "ng test --watch=false --coverage",
+    "lint": "ng lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "private": true,
   "packageManager": "npm@11.20.0",
@@ -37,7 +43,7 @@
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "typescript-eslint": "8.72.2",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"
   }
 }

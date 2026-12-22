@@ -28,7 +28,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/ready"): "public",
     ("POST", "/auth/login"): "public",
     ("POST", "/auth/logout"): "viewer",
-    ("GET", "/auth/session"): "viewer",
+    ("GET", "/auth/session"): "public",
     ("GET", "/scenarios"): "viewer",
     ("GET", "/fault-types"): "viewer",
     ("GET", "/state"): "viewer",
@@ -112,7 +112,7 @@ async def test_t30_no_session_is_401(real_app: FastAPI, method: str, path: str, 
         assert (await call(client, method, path)).status_code == 401  # a made-up session is no better
 
 
-@pytest.mark.parametrize("path", ["/health", "/ready"])
+@pytest.mark.parametrize("path", ["/health", "/ready", "/auth/session"])
 async def test_public_routes_need_no_session(real_app: FastAPI, path: str) -> None:
     async with make_client(real_app) as client:
         assert (await call(client, "GET", path)).status_code == 200

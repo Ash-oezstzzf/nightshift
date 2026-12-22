@@ -1,0 +1,261 @@
+/*
+ * Page frame: shell, page width, columns and the breakpoints.
+ * Mobile first. The breakpoints are 768px (two columns of tiles, header in one row), 1280px (the
+ * side column appears) and 1920px (wide screens; the page stops at --page-max and centres).
+ */
+
+app-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ---- Header ---- */
+
+.header {
+  background: var(--color-surface);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.header__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--header-height);
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.header__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+}
+
+.header__brand:hover {
+  text-decoration: underline;
+}
+
+.header__clock {
+  flex: 1;
+}
+
+.clock {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.clock__time {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.clock__tick {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.header__actions {
+  display: none;
+}
+
+.header__actions--open {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-block-end: var(--border) solid var(--color-line);
+  box-shadow: var(--shadow-overlay);
+  clip-path: inset(0 0 -6rem 0); /* no shadow over the header above it */
+}
+
+.header__user {
+  min-width: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.mode-switch {
+  display: flex;
+  flex: none;
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+}
+
+.mode-switch__option {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding-inline: var(--space-4);
+  border-radius: calc(var(--radius-control) - var(--border));
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.mode-switch__option:hover {
+  background: var(--color-raised);
+}
+
+.mode-switch__option[aria-current] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* ---- Page ---- */
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-4) var(--space-7);
+}
+
+/* Focused by the skip link and after navigation; it is not a control, so it needs no ring. */
+.main:focus {
+  outline: none;
+}
+
+app-status-banners {
+  display: grid;
+  gap: var(--space-3);
+}
+
+app-status-banners:has(app-banner) {
+  margin-block-end: var(--space-4);
+}
+
+/* A page: its blocks one below the other. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+/* A title row: the heading, then its status and actions, wrapping when narrow. */
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* A main column and a side column from 1280px; one column below, side after main. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+/* Blocks below each other with even space. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.stack--tight {
+  gap: var(--space-2);
+}
+
+/* Small things in a row that wraps. */
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .header__inner,
+  .main {
+    padding-inline: var(--space-5);
+  }
+
+  .clock__time {
+    font-size: var(--text-3xl);
+  }
+
+  .button.header__menu-button {
+    display: none;
+  }
+
+  .header__actions,
+  .header__actions--open {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  /* Icon only: the label stays for screen readers and in the tooltip. */
+  .button.header__theme {
+    min-width: var(--target-min);
+    padding-inline: var(--space-2);
+  }
+
+  .header__theme-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .main {
+    padding-block-start: var(--space-5);
+  }
+}
+
+@media (min-width: 1280px) {
+  .header__inner,
+  .main {
+    padding-inline: var(--space-6);
+  }
+
+  .header__inner {
+    gap: var(--space-5);
+  }
+
+  .clock__time {
+    font-size: var(--text-clock);
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+  }
+}
+
+@media (min-width: 1920px) {
+  .main {
+    padding-block-start: var(--space-6);
+  }
+}

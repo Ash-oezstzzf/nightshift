@@ -317,7 +317,7 @@ tokens). With `think: true` and `format`, the model reasons first and then answe
 (about 56 s per step). Hence two step modes:
 
 - `schema` (default): every step is one `/api/chat` call with `tools` (the MCP tool list in Ollama's
-  function format, so the model sees the signatures) and `format = contracts.step_schema(tool_names)`:
+  function format, so the model sees the signatures) and `format = constrain.next_step_schema(...)` (`contracts.step_schema`, but `final_answer` is offered only after `query_metrics`, `list_changes` and `search_logs` were used, and a tool whose call was just repeated is left out of the next step):
   `{"reason": "<= 240 chars", "tool": "<name>|final_answer", "arguments": {...}}`.
 - `native`: `/api/chat` with `tools` and no `format`; parse `message.tool_calls`; a reply with no tool
   call means the model is ready to answer.
@@ -357,7 +357,7 @@ result: InvestigationResult = await inv.investigate(AlertContext(...))
 4. Tool results go back as `<tool_result tool="name" trust="untrusted">{json}</tool_result>` with any
    `<` `>` inside the JSON escaped, and are cut at 3000 characters with a note.
 5. When the model picks `final_answer`, runs out of budget, or (native mode) stops calling tools: one
-   more call with `format = contracts.DIAGNOSIS_SCHEMA` asks for the diagnosis, reminding it to cite
+   more call with `format = constrain.diagnosis_schema(...)` (`contracts.DIAGNOSIS_SCHEMA` with evidence limited to returned IDs, rollback versions limited to those seen in `list_changes`, and each fix tied to its own parameters) asks for the diagnosis, reminding it to cite
    only IDs that appeared in tool results.
 6. `checker.check_diagnosis(...)` validates it in code. On failure, one corrective retry sends the
    errors and up to 60 valid IDs. If the retry also fails, `status="invalid"` and no fix is offered.
@@ -460,7 +460,7 @@ always taken from the session, never from the request body.
 | GET /api/v1/ready | public | | `ReadyStatus`; 200 when ready or degraded (model missing), 503 when not ready |
 | POST /api/v1/auth/login | public | `{username, password}` | `SessionInfo` and the session cookie; 401 `unauthenticated` with one generic message for any failure |
 | POST /api/v1/auth/logout | viewer | | 204; the session is destroyed server-side |
-| GET /api/v1/auth/session | viewer | | `SessionInfo` (a new tab gets its CSRF token here) |
+| GET /api/v1/auth/session | public | | `SessionInfo` (a new tab gets its CSRF token here), or `null` when nobody is signed in |
 | GET /api/v1/scenarios | viewer | | `[Scenario.public()]` (never faults or truth) |
 | GET /api/v1/fault-types | viewer | | `[{type, title, category, targets, params: [ParamDef]}]` (flag params list the flags) |
 | GET /api/v1/state | viewer | | `SimState` |

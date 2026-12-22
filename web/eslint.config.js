@@ -4,7 +4,8 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
-const htmlSink = 'Render text with interpolation only; HTML from the API or the model is never trusted.';
+const htmlSink =
+  'Render text with interpolation only; HTML from the API or the model is never trusted.';
 
 module.exports = defineConfig([
   {
@@ -58,7 +59,10 @@ module.exports = defineConfig([
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
       // The production CSP allows no inline styles: use classes; [style.x] bindings are applied through the CSSOM.
-      '@angular-eslint/template/no-inline-styles': ['error', { allowNgStyle: false, allowBindToStyle: true }],
+      '@angular-eslint/template/no-inline-styles': [
+        'error',
+        { allowNgStyle: false, allowBindToStyle: true },
+      ],
     },
   },
 ]);

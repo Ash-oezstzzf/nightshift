@@ -179,7 +179,7 @@ async def test_c05_new_session_at_every_login_and_old_one_ends(client: httpx.Asy
     assert first and second and first != second
     client.cookies.set("__Host-ns_session", first, domain="127.0.0.1")
     r = await client.get("/api/v1/auth/session")
-    assert r.status_code == 401
+    assert r.status_code == 200 and r.json() is None
 
 
 async def test_c05_planted_session_id_is_ignored(client: httpx.AsyncClient) -> None:
@@ -199,7 +199,7 @@ async def test_c05_logout_destroys_session_and_clears_cookie(
     assert "max-age=0" in r.headers["set-cookie"].lower() or "expires" in r.headers["set-cookie"].lower()
     assert len(security.sessions) == 0
     client.cookies.set("__Host-ns_session", cookie or "", domain="127.0.0.1")
-    assert (await client.get("/api/v1/auth/session")).status_code == 401
+    assert (await client.get("/api/v1/auth/session")).json() is None
     assert audit_actions(security)[-1] == "auth.logout"
 
 
@@ -234,3 +234,18 @@ async def test_c02_failed_login_still_401_when_audit_fails(
     monkeypatch.setattr(security.audit, "append", broken)
     r = await client.post(LOGIN, json={"username": "vera", "password": "wrong-password-1"})
     assert r.status_code == 401
+
+
+async def test_c05_session_check_without_a_live_session_is_null(
+    client: httpx.AsyncClient, security: SecurityContext
+) -> None:
+    """No cookie, a made-up cookie and a disabled user all give the same answer, with no token in it."""
+    assert (await client.get("/api/v1/auth/session")).json() is None
+    client.cookies.set("__Host-ns_session", "A" * 43, domain="127.0.0.1")
+    assert (await client.get("/api/v1/auth/session")).json() is None
+    client.cookies.clear()
+    await login(client, "vera")
+    assert (await client.get("/api/v1/auth/session")).json()["user"]["username"] == "vera"
+    security.users.disable("vera")
+    r = await client.get("/api/v1/auth/session")
+    assert r.status_code == 200 and r.json() is None and len(security.sessions) == 0

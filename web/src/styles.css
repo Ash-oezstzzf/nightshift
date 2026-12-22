@@ -1,9 +1,15 @@
 /*
  * Global stylesheet: the only place CSS lives. Components have no `styles`/`styleUrl` and templates no
  * `style="..."` attributes, so the strict Content-Security-Policy (style-src 'self') holds.
- * Add component styles as styles/components/<name>.css and import them below.
+ * Order matters: tokens, base, layout, shared components, then one file per feature.
  */
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 @import '@fontsource-variable/atkinson-hyperlegible-mono';
 @import './styles/tokens.css';
 @import './styles/base.css';
+@import './styles/layout.css';
+@import './styles/components.css';
+@import './styles/dashboard.css';
+@import './styles/sign-in.css';
+@import './styles/incident.css';
+@import './styles/replay.css';

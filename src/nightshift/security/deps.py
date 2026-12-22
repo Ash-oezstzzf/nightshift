@@ -72,6 +72,19 @@ def get_session(request: Request, ctx: SecurityDep) -> Session:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+def get_optional_session(request: Request, ctx: SecurityDep) -> Session | None:
+    """The caller's live session, or None. Only for "am I signed in?"; everything else uses `SessionDep`."""
+    try:
+        return get_session(request, ctx)
+    except ApiError as exc:
+        if exc.status == 401:
+            return None
+        raise
+
+
+OptionalSessionDep = Annotated[Session | None, Depends(get_optional_session)]
+
+
 def require_role(role: Role) -> Callable[..., Session]:
     """Dependency factory: the session if its role is at least `role` (viewer < operator < approver);
     otherwise 403 `forbidden` and an `authz.denied` audit entry."""

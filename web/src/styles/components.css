@@ -1,0 +1,648 @@
+/* Shared components (src/app/shared). Blocks are named block, block__part, block--variant. */
+
+/* Component elements that only wrap one block take no part in the layout themselves. */
+app-status-pill,
+app-evidence-chip,
+app-copy-button {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+app-banner,
+app-error-panel,
+app-empty-state,
+app-evidence-list,
+app-confidence-meter,
+app-sparkline {
+  display: block;
+}
+
+/* ---- Icon ---- */
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Buttons ---- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-ink));
+}
+
+.button--secondary {
+  border-color: var(--color-line-strong);
+}
+
+.button--danger {
+  border-color: var(--status-bad);
+  color: var(--status-bad);
+}
+
+.button--danger:hover:not(:disabled) {
+  background: var(--status-bad-soft);
+}
+
+.button--quiet {
+  color: var(--color-accent);
+}
+
+.button--secondary:hover:not(:disabled),
+.button--quiet:hover:not(:disabled) {
+  background: var(--color-raised);
+}
+
+.button--small {
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* Disabled stays readable, because the reason stands next to it. */
+.button:disabled {
+  border-color: var(--color-line);
+  background: var(--color-raised);
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+/* ---- Status pill ---- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-data);
+}
+
+.pill--ok {
+  background: var(--status-ok-soft);
+  color: var(--status-ok);
+}
+
+.pill--warn {
+  background: var(--status-warn-soft);
+  color: var(--status-warn);
+}
+
+.pill--bad {
+  background: var(--status-bad-soft);
+  color: var(--status-bad);
+}
+
+.pill--unknown {
+  background: var(--status-unknown-soft);
+  color: var(--status-unknown);
+}
+
+.pill--active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* ---- Evidence chips ---- */
+
+.chips {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.chips__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips__list > li {
+  max-width: 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--color-data);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-data);
+  text-align: start;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--color-raised);
+}
+
+.chip .icon {
+  color: var(--color-ink-soft);
+}
+
+.chip__id {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Panel ---- */
+
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.panel__title {
+  margin-block-end: var(--space-3);
+  font-size: var(--text-lg);
+}
+
+/* ---- Banner ---- */
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.banner > .icon {
+  color: var(--color-ink-soft);
+}
+
+.banner--warn {
+  border-color: var(--status-warn);
+}
+
+.banner--warn > .icon {
+  color: var(--status-warn);
+}
+
+.banner--bad {
+  border-color: var(--status-bad);
+}
+
+.banner--bad > .icon {
+  color: var(--status-bad);
+}
+
+.banner__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow: icon beside the first line, actions below the text. */
+@media (max-width: 767.98px) {
+  .banner > .icon {
+    align-self: flex-start;
+    margin-block-start: 0.15em;
+  }
+
+  .banner .banner__actions {
+    width: 100%;
+  }
+}
+
+.banner__actions {
+  display: flex;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.banner__actions:empty {
+  display: none;
+}
+
+/* ---- Dialog ---- */
+
+.dialog {
+  width: min(34rem, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  overflow: auto;
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-overlay);
+}
+
+.dialog--wide {
+  width: min(52rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog__panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.dialog__title {
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.dialog__subtitle {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.dialog__body {
+  display: grid;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.dialog__body:empty {
+  display: none;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* ---- Untrusted data ---- */
+
+.untrusted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.untrusted__label {
+  font-weight: var(--weight-medium);
+}
+
+.untrusted__hint {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.untrusted__data {
+  max-height: 50vh;
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  overflow: auto;
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-data);
+  font-size: var(--text-sm);
+  line-height: var(--leading-data);
+}
+
+/* ---- Forms ---- */
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.field__label {
+  font-weight: var(--weight-medium);
+}
+
+.field__hint {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.field__error {
+  color: var(--status-bad);
+  font-size: var(--text-sm);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--status-bad);
+  box-shadow: inset 0 0 0 var(--border) var(--status-bad);
+}
+
+.input:disabled {
+  background: var(--color-raised);
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+/*
+ * ---- Tables ----
+ * Wrap a table in <div class="table-scroll" role="region" tabindex="0" aria-label="...">: then only the
+ * table scrolls sideways, never the page, and the keyboard can scroll it.
+ */
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  font-size: var(--text-sm);
+  line-height: var(--leading-data);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: var(--border) solid var(--color-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table thead th {
+  background: var(--color-raised);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+/* ---- Confidence meter ---- */
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.meter__label,
+.meter__value {
+  font-weight: var(--weight-medium);
+}
+
+.meter__bar {
+  display: block;
+  flex: 1;
+  min-width: 4rem;
+  max-width: 16rem;
+  height: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-raised);
+  appearance: none;
+}
+
+.meter__bar::-webkit-meter-inner-element {
+  display: block;
+  height: 100%;
+}
+
+.meter__bar::-webkit-meter-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-raised);
+}
+
+.meter__bar::-webkit-meter-optimum-value {
+  border-radius: var(--radius-chip);
+  background: var(--color-accent);
+}
+
+.meter__bar::-moz-meter-bar {
+  border-radius: var(--radius-chip);
+  background: var(--color-accent);
+}
+
+/* ---- Sparkline ---- */
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 2rem;
+  overflow: visible;
+  fill: none;
+}
+
+.sparkline polyline,
+.sparkline line {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.sparkline__line {
+  stroke: var(--chart-line);
+  stroke-width: 1.5px;
+}
+
+.sparkline__threshold {
+  stroke: var(--chart-threshold);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+}
+
+.sparkline__anomaly {
+  stroke-width: 2.5px;
+}
+
+.sparkline--warn .sparkline__anomaly {
+  stroke: var(--status-warn);
+}
+
+.sparkline--bad .sparkline__anomaly {
+  stroke: var(--status-bad);
+}
+
+/* ---- Skeleton ---- */
+
+app-skeleton {
+  display: block;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton:has(.skeleton__block--tile) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+}
+
+.skeleton__block {
+  display: block;
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+}
+
+.skeleton__block--line {
+  max-width: var(--measure);
+  height: 1.25rem;
+}
+
+.skeleton__block--line:last-child:not(:first-child) {
+  width: 60%;
+}
+
+.skeleton__block--row {
+  height: 3.5rem;
+}
+
+.skeleton__block--tile {
+  height: 12rem;
+  border-radius: var(--radius-panel);
+}
+
+.skeleton__block--panel {
+  height: 20rem;
+  border-radius: var(--radius-panel);
+}
+
+/* ---- Empty state and error panel ---- */
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border) dashed var(--color-line-strong);
+  border-radius: var(--radius-panel);
+  color: var(--color-ink-soft);
+}
+
+.error-panel {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border) solid var(--status-bad);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.error-panel > .icon {
+  color: var(--status-bad);
+}
+
+.error-panel__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.error-panel__what {
+  font-weight: var(--weight-medium);
+}
+
+.error-panel__id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+/* ---- Dense controls where a mouse is the likely pointer (design system: 36px in desktop tables) ---- */
+
+@media (min-width: 1280px) and (pointer: fine) {
+  .button--small,
+  .chip {
+    min-height: 2.25rem;
+  }
+}
+
+/* ---- Windows high contrast: keep the current choice and the bars visible ---- */
+
+@media (forced-colors: active) {
+  .mode-switch__option[aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .skeleton__block {
+    border: var(--border) solid GrayText;
+  }
+}

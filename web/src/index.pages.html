@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Static hosting sets no headers, so the policy is here (frame-ancestors only works as a header). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Nightshift</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="An AI on-call agent for a simulated shop: it investigates incidents, proposes a fix you approve, checks recovery and writes the postmortem."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script src="theme-init.js"></script>
+  </head>
+  <body>
+    <app-root></app-root>
+    <noscript
+      >Nightshift needs JavaScript. Turn it on in your browser, then reload the page.</noscript
+    >
+  </body>
+</html>

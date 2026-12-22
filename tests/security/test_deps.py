@@ -32,7 +32,7 @@ async def test_c06_roles_are_ordered(
     assert (await client.post("/api/v1/approver", headers=headers)).status_code == approver
 
 
-@pytest.mark.parametrize("path", ["/api/v1/viewer", "/api/v1/auth/session", "/api/v1/audit"])
+@pytest.mark.parametrize("path", ["/api/v1/viewer", "/api/v1/audit"])
 async def test_c06_no_session_is_401(client: httpx.AsyncClient, path: str) -> None:
     r = await client.get(path)
     assert r.status_code == 401
