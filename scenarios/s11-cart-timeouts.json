@@ -1,0 +1,49 @@
+{
+  "id": "s11-cart-timeouts",
+  "title": "Cart requests time out",
+  "description": "Cart requests hang and then fail. It got worse over several minutes.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 111,
+  "alert_tick": 79,
+  "faults": [
+    {
+      "type": "pool_exhaustion",
+      "target": "cart",
+      "start_tick": 60,
+      "params": {
+        "leak_per_tick": 0.05
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "cart",
+        "category": "pool_exhaustion"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "cart"
+      }
+    ],
+    "relevant_evidence": [
+      "service:cart",
+      "log:cart:",
+      "metric:cart:",
+      "trace:t73:2",
+      "trace:t75:2",
+      "trace:t76:2",
+      "trace:t76:3",
+      "trace:t78:3",
+      "trace:t79:1",
+      "alert:cart:",
+      "alert:checkout:"
+    ]
+  }
+}

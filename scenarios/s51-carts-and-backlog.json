@@ -1,0 +1,76 @@
+{
+  "id": "s51-carts-and-backlog",
+  "title": "Carts time out and orders pile up",
+  "description": "Two parts of the shop alert at the same time.",
+  "split": "dev",
+  "seed": 151,
+  "alert_tick": 78,
+  "faults": [
+    {
+      "type": "pool_exhaustion",
+      "target": "cart",
+      "start_tick": 60,
+      "params": {
+        "leak_per_tick": 0.06
+      }
+    },
+    {
+      "type": "crash_loop",
+      "target": "orders-worker",
+      "start_tick": 70
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "cart",
+        "category": "pool_exhaustion"
+      },
+      {
+        "service": "orders-worker",
+        "category": "crash_loop"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "cart"
+      },
+      {
+        "action": "rollback_deploy",
+        "target": "orders-worker",
+        "params": {
+          "to_version": "v1.7.4"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:cart",
+      "log:cart:",
+      "metric:cart:",
+      "trace:t71:2",
+      "trace:t72:3",
+      "trace:t73:1",
+      "trace:t73:3",
+      "trace:t77:0",
+      "trace:t78:0",
+      "trace:t78:2",
+      "change:deploy:orders-worker:v1.8.0",
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "log:orders-queue:",
+      "metric:orders-queue:",
+      "service:orders-queue",
+      "trace:t72:2",
+      "trace:t74:1",
+      "trace:t77:1",
+      "trace:t78:3",
+      "alert:cart:",
+      "alert:orders-worker:",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

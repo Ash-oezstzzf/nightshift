@@ -1,0 +1,54 @@
+{
+  "id": "s39-sign-in-refused",
+  "title": "Sign-in requests are refused",
+  "description": "Shoppers are told to try again later when they sign in.",
+  "split": "heldout",
+  "seed": 139,
+  "alert_tick": 74,
+  "faults": [
+    {
+      "type": "traffic_spike",
+      "target": "auth",
+      "start_tick": 69,
+      "params": {
+        "multiplier": 6
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "auth",
+        "category": "traffic_spike"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "scale_service",
+        "target": "auth",
+        "params": {
+          "replicas": 9
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:auth",
+      "log:auth:",
+      "metric:auth:",
+      "log:api-gateway:",
+      "metric:api-gateway:",
+      "service:api-gateway",
+      "trace:t69:1",
+      "trace:t70:3",
+      "trace:t71:2",
+      "trace:t73:0",
+      "trace:t74:1",
+      "trace:t74:3",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:auth:"
+    ]
+  },
+  "tags": []
+}

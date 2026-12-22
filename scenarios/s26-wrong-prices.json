@@ -1,0 +1,53 @@
+{
+  "id": "s26-wrong-prices",
+  "title": "Product requests fail",
+  "description": "Product pages return errors and customers complain about prices.",
+  "split": "dev",
+  "seed": 126,
+  "alert_tick": 73,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "catalog",
+      "start_tick": 68,
+      "params": {
+        "flag": "new_pricing_engine",
+        "error_rate": 0.3
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "catalog",
+        "params": {
+          "flag": "new_pricing_engine",
+          "value": false
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:new_pricing_engine:t68",
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "trace:t68:3",
+      "trace:t69:2",
+      "trace:t70:1",
+      "trace:t71:0",
+      "trace:t73:3",
+      "alert:api-gateway:",
+      "alert:catalog:",
+      "alert:search:"
+    ]
+  },
+  "tags": []
+}

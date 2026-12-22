@@ -1,0 +1,66 @@
+{
+  "id": "s40-orders-refused",
+  "title": "Orders are refused at the edge",
+  "description": "Orders are refused during a busy hour, near a checkout release.",
+  "split": "heldout",
+  "seed": 140,
+  "alert_tick": 113,
+  "faults": [
+    {
+      "type": "traffic_spike",
+      "target": "checkout",
+      "start_tick": 107,
+      "params": {
+        "multiplier": 4
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "checkout",
+      "tick": 108
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "checkout",
+        "category": "traffic_spike"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "scale_service",
+        "target": "checkout",
+        "params": {
+          "replicas": 9
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "log:api-gateway:",
+      "metric:api-gateway:",
+      "service:api-gateway",
+      "trace:t107:0",
+      "trace:t107:1",
+      "trace:t107:2",
+      "trace:t108:1",
+      "trace:t110:0",
+      "trace:t110:3",
+      "trace:t112:1",
+      "trace:t112:3",
+      "trace:t113:0",
+      "trace:t113:1",
+      "trace:t113:2",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

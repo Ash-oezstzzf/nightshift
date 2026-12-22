@@ -1,0 +1,49 @@
+{
+  "id": "s08-payments-slow",
+  "title": "Payments take too long",
+  "description": "Charges succeed but slowly, and the wait shows at checkout.",
+  "split": "dev",
+  "seed": 108,
+  "alert_tick": 53,
+  "faults": [
+    {
+      "type": "slow_query",
+      "target": "payments",
+      "start_tick": 45,
+      "params": {
+        "slowdown": 10
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payments",
+        "category": "slow_query"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "payments",
+        "params": {
+          "to_version": "v1.12.2"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:payments:v1.12.3",
+      "service:payments",
+      "log:payments:",
+      "metric:payments:",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "alert:checkout:",
+      "alert:payments:",
+      "alert:postgres:"
+    ]
+  },
+  "tags": []
+}

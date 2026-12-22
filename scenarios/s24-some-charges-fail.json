@@ -1,0 +1,57 @@
+{
+  "id": "s24-some-charges-fail",
+  "title": "Some card charges fail",
+  "description": "A share of orders fail at the payment step.",
+  "split": "heldout",
+  "seed": 124,
+  "alert_tick": 81,
+  "faults": [
+    {
+      "type": "provider_timeout",
+      "target": "payment-provider",
+      "start_tick": 73,
+      "params": {
+        "timeout_rate": 0.25
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payment-provider",
+        "category": "dependency_timeout",
+        "accept_services": [
+          "payments"
+        ]
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "payments",
+        "params": {
+          "flag": "payment_provider_fallback",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:payments",
+      "dep:payments->payment-provider",
+      "log:payments:",
+      "metric:payments:",
+      "log:checkout:",
+      "metric:checkout:",
+      "service:checkout",
+      "trace:t73:3",
+      "trace:t74:0",
+      "trace:t77:1",
+      "trace:t80:1",
+      "trace:t81:0",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

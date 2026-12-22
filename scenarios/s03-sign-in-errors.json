@@ -1,0 +1,57 @@
+{
+  "id": "s03-sign-in-errors",
+  "title": "Shoppers cannot sign in",
+  "description": "Sign-in requests fail at random. The auth error-rate alert is firing.",
+  "split": "dev",
+  "seed": 103,
+  "alert_tick": 59,
+  "base": {
+    "versions": {
+      "auth": "v2.10.3"
+    }
+  },
+  "faults": [
+    {
+      "type": "bad_deploy",
+      "target": "auth",
+      "start_tick": 52,
+      "params": {
+        "version": "v2.11.0",
+        "error_rate": 0.25
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "auth",
+        "category": "bad_deploy"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "auth",
+        "params": {
+          "to_version": "v2.10.3"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:auth:v2.11.0",
+      "service:auth",
+      "log:auth:",
+      "metric:auth:",
+      "trace:t53:1",
+      "trace:t53:3",
+      "trace:t54:1",
+      "trace:t56:0",
+      "trace:t56:3",
+      "trace:t57:3",
+      "trace:t59:1",
+      "alert:auth:"
+    ]
+  },
+  "tags": []
+}

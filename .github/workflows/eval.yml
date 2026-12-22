@@ -1,0 +1,71 @@
+name: Eval
+
+# Runs the real model on the held-out scenarios. Free runners have no GPU, so this is slow: it runs
+# weekly and on demand, never on pull requests (ci.yml tests the harness and scorer with a fake model).
+on:
+  schedule:
+    - cron: '17 3 * * 0' # Sunday 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  heldout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      NIGHTSHIFT_MODEL: qwen3:4b
+      # CPU inference: a longer limit per investigation. The report records the limits it ran with.
+      NIGHTSHIFT_MAX_WALL_S: '900'
+      OLLAMA_VERSION: 0.40.25
+      OLLAMA_URL: http://127.0.0.1:11434
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install Nightshift
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e .
+      - name: Install Ollama
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+            --output "$RUNNER_TEMP/install-ollama.sh" https://ollama.com/install.sh
+          sh "$RUNNER_TEMP/install-ollama.sh"
+      - name: Start Ollama and pull the model
+        run: |
+          if ! curl --fail --silent --max-time 5 "$OLLAMA_URL/api/version"; then
+            nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          fi
+          for _ in $(seq 30); do
+            curl --fail --silent --max-time 5 "$OLLAMA_URL/api/version" && break
+            sleep 2
+          done
+          ollama pull "$NIGHTSHIFT_MODEL"
+      - name: Evaluate the held-out split
+        # Its own limit, below the job's, so the summary and upload steps still run if it is too slow.
+        timeout-minutes: 325
+        run: .venv/bin/python -m evals.run --split heldout --check-floors --out "$RUNNER_TEMP/eval"
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/eval/latest.md" ]; then
+            cat "$RUNNER_TEMP/eval/latest.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The eval did not finish, so there is no report. See the log and the partial run record." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: eval-results
+          path: ${{ runner.temp }}/eval
+          if-no-files-found: warn
+          retention-days: 90

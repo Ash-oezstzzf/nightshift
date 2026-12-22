@@ -1,0 +1,51 @@
+{
+  "id": "s06-product-pages-slow",
+  "title": "Product pages are slow",
+  "description": "Product pages take seconds to load and the database looks busy.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 106,
+  "alert_tick": 81,
+  "faults": [
+    {
+      "type": "slow_query",
+      "target": "catalog",
+      "start_tick": 75,
+      "params": {
+        "slowdown": 9
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "slow_query"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "catalog",
+        "params": {
+          "to_version": "v4.0.3"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:catalog:v4.0.4",
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t78:0",
+      "alert:catalog:",
+      "alert:postgres:"
+    ]
+  }
+}

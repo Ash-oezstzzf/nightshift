@@ -1,0 +1,57 @@
+{
+  "id": "s15-worker-timeouts",
+  "title": "Fulfilment jobs time out",
+  "description": "Fulfilment jobs started to time out. There were unrelated changes in the last half hour.",
+  "split": "heldout",
+  "seed": 115,
+  "alert_tick": 98,
+  "faults": [
+    {
+      "type": "pool_exhaustion",
+      "target": "orders-worker",
+      "start_tick": 78,
+      "params": {
+        "leak_per_tick": 0.05
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_flag",
+      "tick": 86,
+      "params": {
+        "flag": "new_pricing_engine"
+      }
+    },
+    {
+      "type": "noisy_warnings",
+      "target": "payments",
+      "params": {
+        "every": 2
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "orders-worker",
+        "category": "pool_exhaustion"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "orders-worker"
+      }
+    ],
+    "relevant_evidence": [
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "trace:t95:3",
+      "alert:orders-worker:"
+    ]
+  },
+  "tags": []
+}

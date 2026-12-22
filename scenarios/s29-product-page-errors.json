@@ -1,0 +1,61 @@
+{
+  "id": "s29-product-page-errors",
+  "title": "Product pages return errors",
+  "description": "Product pages fail for many visitors.",
+  "split": "heldout",
+  "seed": 129,
+  "alert_tick": 100,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "catalog",
+      "start_tick": 93,
+      "params": {
+        "flag": "recommendations_v2",
+        "error_rate": 0.45
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "catalog",
+        "params": {
+          "flag": "recommendations_v2",
+          "value": false
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:recommendations_v2:t93",
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "trace:t93:0",
+      "trace:t93:2",
+      "trace:t95:2",
+      "trace:t96:0",
+      "trace:t97:0",
+      "trace:t97:1",
+      "trace:t97:3",
+      "trace:t98:2",
+      "trace:t98:3",
+      "trace:t99:0",
+      "trace:t99:2",
+      "trace:t99:3",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:catalog:",
+      "alert:search:"
+    ]
+  },
+  "tags": []
+}

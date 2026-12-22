@@ -1,0 +1,96 @@
+{
+  "id": "s20-latency-across-shop",
+  "title": "Latency is up across the shop",
+  "description": "Latency alerts fire on several services shortly after a settings change.",
+  "split": "heldout",
+  "seed": 120,
+  "alert_tick": 109,
+  "faults": [
+    {
+      "type": "cache_outage",
+      "target": "redis",
+      "start_tick": 104
+    }
+  ],
+  "noise": [
+    {
+      "type": "config_change",
+      "target": "cart",
+      "tick": 105,
+      "params": {
+        "key": "cache_ttl_s",
+        "old": 300,
+        "new": 240
+      }
+    },
+    {
+      "type": "harmless_deploy",
+      "target": "web",
+      "tick": 105
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "redis",
+        "category": "cache_outage"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "redis"
+      }
+    ],
+    "relevant_evidence": [
+      "service:redis",
+      "log:redis:",
+      "metric:redis:",
+      "log:auth:",
+      "metric:auth:",
+      "service:auth",
+      "log:catalog:",
+      "metric:catalog:",
+      "service:catalog",
+      "log:search:",
+      "metric:search:",
+      "service:search",
+      "log:cart:",
+      "metric:cart:",
+      "service:cart",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t104:0",
+      "trace:t104:1",
+      "trace:t104:2",
+      "trace:t104:3",
+      "trace:t105:0",
+      "trace:t105:1",
+      "trace:t105:2",
+      "trace:t105:3",
+      "trace:t106:0",
+      "trace:t106:1",
+      "trace:t106:2",
+      "trace:t106:3",
+      "trace:t107:0",
+      "trace:t107:1",
+      "trace:t107:2",
+      "trace:t107:3",
+      "trace:t108:0",
+      "trace:t108:1",
+      "trace:t108:2",
+      "trace:t108:3",
+      "trace:t109:0",
+      "trace:t109:1",
+      "trace:t109:2",
+      "trace:t109:3",
+      "alert:catalog:",
+      "alert:search:",
+      "alert:redis:",
+      "alert:cart:"
+    ]
+  },
+  "tags": []
+}

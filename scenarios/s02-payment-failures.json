@@ -1,0 +1,64 @@
+{
+  "id": "s02-payment-failures",
+  "title": "Card payments are failing",
+  "description": "Many charges fail and orders are not completing. Several teams have been busy this morning.",
+  "split": "dev",
+  "seed": 102,
+  "alert_tick": 90,
+  "faults": [
+    {
+      "type": "bad_deploy",
+      "target": "payments",
+      "start_tick": 84,
+      "params": {
+        "error_rate": 0.45
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "search",
+      "tick": 85
+    },
+    {
+      "type": "noisy_warnings",
+      "target": "catalog",
+      "params": {
+        "every": 2
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payments",
+        "category": "bad_deploy"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "payments",
+        "params": {
+          "to_version": "v1.12.2"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:payments:v1.12.3",
+      "service:payments",
+      "log:payments:",
+      "metric:payments:",
+      "trace:t85:0",
+      "trace:t86:0",
+      "trace:t88:0",
+      "trace:t88:2",
+      "trace:t90:1",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

@@ -1,0 +1,50 @@
+{
+  "id": "s30-orders-not-fulfilled",
+  "title": "Orders are not being fulfilled",
+  "description": "Fulfilment jobs fail in groups.",
+  "split": "heldout",
+  "seed": 130,
+  "alert_tick": 68,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "orders-worker",
+      "start_tick": 62,
+      "params": {
+        "flag": "orders_batch_mode",
+        "error_rate": 0.5
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "orders-worker",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "orders-worker",
+        "params": {
+          "flag": "orders_batch_mode",
+          "value": false
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:orders_batch_mode:t62",
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "trace:t63:1",
+      "trace:t64:1",
+      "trace:t65:0",
+      "trace:t66:2",
+      "alert:orders-worker:"
+    ]
+  },
+  "tags": []
+}

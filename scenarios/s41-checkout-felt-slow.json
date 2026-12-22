@@ -1,0 +1,28 @@
+{
+  "id": "s41-checkout-felt-slow",
+  "title": "A customer says checkout felt slow",
+  "description": "One report from a customer; no alert is firing.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 141,
+  "alert_tick": 75,
+  "trigger": {
+    "kind": "report",
+    "note": "A customer said checkout felt slow this morning."
+  },
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:checkout:",
+      "log:checkout:",
+      "alert:checkout:",
+      "metric:payments:",
+      "log:payments:",
+      "alert:payments:",
+      "service:checkout",
+      "service:payments"
+    ]
+  }
+}

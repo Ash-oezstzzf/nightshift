@@ -1,0 +1,90 @@
+{
+  "id": "s52-search-and-payments",
+  "title": "Search and payments both fail",
+  "description": "Search errors and payment errors started within minutes of each other.",
+  "split": "dev",
+  "seed": 152,
+  "alert_tick": 94,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "search",
+      "start_tick": 85,
+      "params": {
+        "flag": "search_typo_tolerance",
+        "error_rate": 0.35
+      }
+    },
+    {
+      "type": "provider_timeout",
+      "target": "payment-provider",
+      "start_tick": 88,
+      "params": {
+        "timeout_rate": 0.5
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "search",
+        "category": "bad_flag"
+      },
+      {
+        "service": "payment-provider",
+        "category": "dependency_timeout",
+        "accept_services": [
+          "payments"
+        ]
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "search",
+        "params": {
+          "flag": "search_typo_tolerance",
+          "value": true
+        }
+      },
+      {
+        "action": "set_flag",
+        "target": "payments",
+        "params": {
+          "flag": "payment_provider_fallback",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:search_typo_tolerance:t85",
+      "service:search",
+      "log:search:",
+      "metric:search:",
+      "trace:t86:0",
+      "trace:t86:2",
+      "trace:t86:3",
+      "trace:t87:1",
+      "trace:t87:2",
+      "trace:t88:0",
+      "trace:t88:3",
+      "trace:t91:3",
+      "trace:t92:2",
+      "trace:t94:2",
+      "service:payments",
+      "dep:payments->payment-provider",
+      "log:payments:",
+      "metric:payments:",
+      "log:checkout:",
+      "metric:checkout:",
+      "service:checkout",
+      "trace:t90:2",
+      "trace:t91:1",
+      "alert:search:",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

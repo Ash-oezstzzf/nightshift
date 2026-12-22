@@ -1,0 +1,64 @@
+{
+  "id": "s27-search-errors",
+  "title": "Search returns errors",
+  "description": "Many searches fail. A few small changes were made in the last hour.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 127,
+  "alert_tick": 86,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "search",
+      "start_tick": 80,
+      "params": {
+        "flag": "search_typo_tolerance",
+        "error_rate": 0.4
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "config_change",
+      "target": "search",
+      "tick": 81,
+      "params": {
+        "key": "result_limit",
+        "old": 50,
+        "new": 60
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "search",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "search",
+        "params": {
+          "flag": "search_typo_tolerance",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:search_typo_tolerance:t80",
+      "service:search",
+      "log:search:",
+      "metric:search:",
+      "trace:t80:2",
+      "trace:t81:2",
+      "trace:t82:2",
+      "trace:t86:0",
+      "alert:search:"
+    ]
+  }
+}

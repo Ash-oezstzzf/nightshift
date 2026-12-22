@@ -1,0 +1,47 @@
+{
+  "id": "s31-order-backlog",
+  "title": "Orders are piling up",
+  "description": "Placed orders are waiting and the backlog grows every minute.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 131,
+  "alert_tick": 80,
+  "faults": [
+    {
+      "type": "crash_loop",
+      "target": "orders-worker",
+      "start_tick": 72
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "orders-worker",
+        "category": "crash_loop"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "orders-worker",
+        "params": {
+          "to_version": "v1.7.4"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:orders-worker:v1.8.0",
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "log:orders-queue:",
+      "metric:orders-queue:",
+      "service:orders-queue",
+      "trace:t72:2",
+      "alert:orders-worker:"
+    ]
+  }
+}

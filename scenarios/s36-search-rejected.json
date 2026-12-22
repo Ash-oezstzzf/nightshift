@@ -1,0 +1,63 @@
+{
+  "id": "s36-search-rejected",
+  "title": "Searches are being rejected",
+  "description": "Shoppers see 'try again later' on the search page.",
+  "split": "dev",
+  "seed": 136,
+  "alert_tick": 83,
+  "faults": [
+    {
+      "type": "traffic_spike",
+      "target": "search",
+      "start_tick": 77,
+      "params": {
+        "multiplier": 4
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "search",
+        "category": "traffic_spike"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "scale_service",
+        "target": "search",
+        "params": {
+          "replicas": 6
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:search",
+      "log:search:",
+      "metric:search:",
+      "log:api-gateway:",
+      "metric:api-gateway:",
+      "service:api-gateway",
+      "trace:t77:3",
+      "trace:t78:0",
+      "trace:t79:0",
+      "trace:t79:1",
+      "trace:t79:3",
+      "trace:t80:3",
+      "trace:t81:1",
+      "trace:t81:2",
+      "trace:t81:3",
+      "trace:t82:0",
+      "trace:t82:1",
+      "trace:t82:2",
+      "trace:t82:3",
+      "trace:t83:0",
+      "trace:t83:2",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:search:"
+    ]
+  },
+  "tags": []
+}

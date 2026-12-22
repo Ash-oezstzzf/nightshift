@@ -1,0 +1,49 @@
+{
+  "id": "s32-search-down",
+  "title": "Search is unavailable",
+  "description": "Almost every search fails.",
+  "split": "dev",
+  "seed": 132,
+  "alert_tick": 49,
+  "faults": [
+    {
+      "type": "crash_loop",
+      "target": "search",
+      "start_tick": 44
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "search",
+        "category": "crash_loop"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "search",
+        "params": {
+          "to_version": "v4.1.1"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:search:v4.2.0",
+      "service:search",
+      "log:search:",
+      "metric:search:",
+      "trace:t44:3",
+      "trace:t45:0",
+      "trace:t46:1",
+      "trace:t46:3",
+      "trace:t47:2",
+      "trace:t48:2",
+      "trace:t48:3",
+      "alert:api-gateway:",
+      "alert:search:"
+    ]
+  },
+  "tags": []
+}

@@ -1,0 +1,61 @@
+{
+  "id": "s37-product-pages-rejected",
+  "title": "Product pages are rejected at times",
+  "description": "Part of the product page requests are refused at the edge.",
+  "split": "dev",
+  "seed": 137,
+  "alert_tick": 54,
+  "faults": [
+    {
+      "type": "traffic_spike",
+      "target": "catalog",
+      "start_tick": 49,
+      "params": {
+        "multiplier": 3
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "traffic_spike"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "scale_service",
+        "target": "catalog",
+        "params": {
+          "replicas": 7
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "log:api-gateway:",
+      "metric:api-gateway:",
+      "service:api-gateway",
+      "trace:t49:0",
+      "trace:t49:2",
+      "trace:t50:0",
+      "trace:t50:1",
+      "trace:t50:3",
+      "trace:t51:0",
+      "trace:t51:1",
+      "trace:t52:0",
+      "trace:t52:3",
+      "trace:t53:0",
+      "trace:t53:1",
+      "trace:t53:2",
+      "trace:t54:3",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:catalog:"
+    ]
+  },
+  "tags": []
+}

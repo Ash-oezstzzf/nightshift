@@ -1,0 +1,91 @@
+{
+  "id": "s19-everything-slow-report",
+  "title": "Support reports a slow shop",
+  "description": "Support says the whole shop feels slow; alerts are firing too.",
+  "split": "heldout",
+  "seed": 119,
+  "alert_tick": 54,
+  "trigger": {
+    "kind": "report",
+    "note": "Support has many messages that the whole shop feels slow since a few minutes ago."
+  },
+  "faults": [
+    {
+      "type": "cache_outage",
+      "target": "redis",
+      "start_tick": 47
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "redis",
+        "category": "cache_outage"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "redis"
+      }
+    ],
+    "relevant_evidence": [
+      "service:redis",
+      "log:redis:",
+      "metric:redis:",
+      "log:auth:",
+      "metric:auth:",
+      "service:auth",
+      "log:catalog:",
+      "metric:catalog:",
+      "service:catalog",
+      "log:search:",
+      "metric:search:",
+      "service:search",
+      "log:cart:",
+      "metric:cart:",
+      "service:cart",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t47:0",
+      "trace:t47:1",
+      "trace:t47:2",
+      "trace:t47:3",
+      "trace:t48:0",
+      "trace:t48:1",
+      "trace:t48:2",
+      "trace:t48:3",
+      "trace:t49:0",
+      "trace:t49:1",
+      "trace:t49:2",
+      "trace:t49:3",
+      "trace:t50:0",
+      "trace:t50:1",
+      "trace:t50:2",
+      "trace:t50:3",
+      "trace:t51:0",
+      "trace:t51:1",
+      "trace:t51:2",
+      "trace:t51:3",
+      "trace:t52:0",
+      "trace:t52:1",
+      "trace:t52:2",
+      "trace:t52:3",
+      "trace:t53:0",
+      "trace:t53:1",
+      "trace:t53:2",
+      "trace:t53:3",
+      "trace:t54:0",
+      "trace:t54:1",
+      "trace:t54:2",
+      "trace:t54:3",
+      "alert:catalog:",
+      "alert:search:",
+      "alert:redis:",
+      "alert:cart:"
+    ]
+  },
+  "tags": []
+}

@@ -1,0 +1,40 @@
+{
+  "id": "s49-search-alert",
+  "title": "Search errors alert",
+  "description": "The search error-rate alert is firing.",
+  "split": "dev",
+  "seed": 149,
+  "alert_tick": 53,
+  "noise": [
+    {
+      "type": "brief_blip",
+      "target": "search",
+      "tick": 47,
+      "params": {
+        "ticks": 5,
+        "error_rate": 0.2
+      }
+    },
+    {
+      "type": "noisy_warnings",
+      "target": "catalog",
+      "params": {
+        "every": 2
+      }
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:search:",
+      "log:search:",
+      "alert:search:",
+      "metric:catalog:",
+      "log:catalog:",
+      "alert:catalog:",
+      "service:search",
+      "service:catalog"
+    ]
+  },
+  "tags": []
+}

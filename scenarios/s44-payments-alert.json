@@ -1,0 +1,38 @@
+{
+  "id": "s44-payments-alert",
+  "title": "Payments errors alert",
+  "description": "The payments error-rate alert is firing. A search release went out recently.",
+  "split": "dev",
+  "seed": 144,
+  "alert_tick": 106,
+  "noise": [
+    {
+      "type": "brief_blip",
+      "target": "payments",
+      "tick": 101,
+      "params": {
+        "ticks": 4,
+        "error_rate": 0.15
+      }
+    },
+    {
+      "type": "harmless_deploy",
+      "target": "search",
+      "tick": 99
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:payments:",
+      "log:payments:",
+      "alert:payments:",
+      "metric:checkout:",
+      "log:checkout:",
+      "alert:checkout:",
+      "service:payments",
+      "service:checkout"
+    ]
+  },
+  "tags": []
+}

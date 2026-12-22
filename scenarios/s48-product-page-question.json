@@ -1,0 +1,31 @@
+{
+  "id": "s48-product-page-question",
+  "title": "Are product pages slower today?",
+  "description": "A colleague asks about product pages after a flag change; no alert is firing.",
+  "split": "heldout",
+  "seed": 148,
+  "alert_tick": 112,
+  "trigger": {
+    "kind": "report",
+    "note": "Product pages feel slower since the last flag change. Can you check?"
+  },
+  "noise": [
+    {
+      "type": "harmless_flag",
+      "tick": 100,
+      "params": {
+        "flag": "new_pricing_engine"
+      }
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:catalog:",
+      "log:catalog:",
+      "alert:catalog:",
+      "service:catalog"
+    ]
+  },
+  "tags": []
+}

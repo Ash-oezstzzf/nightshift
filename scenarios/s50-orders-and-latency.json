@@ -1,0 +1,108 @@
+{
+  "id": "s50-orders-and-latency",
+  "title": "Orders fail and the shop is slow",
+  "description": "Order errors and latency alerts on several services arrived close together.",
+  "split": "dev",
+  "seed": 150,
+  "alert_tick": 80,
+  "faults": [
+    {
+      "type": "bad_deploy",
+      "target": "checkout",
+      "start_tick": 70,
+      "params": {
+        "error_rate": 0.4
+      }
+    },
+    {
+      "type": "cache_outage",
+      "target": "redis",
+      "start_tick": 74
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "checkout",
+        "category": "bad_deploy"
+      },
+      {
+        "service": "redis",
+        "category": "cache_outage"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "checkout",
+        "params": {
+          "to_version": "v2.3.0"
+        }
+      },
+      {
+        "action": "restart_service",
+        "target": "redis"
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:checkout:v2.3.1",
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "trace:t70:3",
+      "trace:t72:0",
+      "trace:t75:2",
+      "trace:t76:3",
+      "service:redis",
+      "log:redis:",
+      "metric:redis:",
+      "log:auth:",
+      "metric:auth:",
+      "service:auth",
+      "log:catalog:",
+      "metric:catalog:",
+      "service:catalog",
+      "log:search:",
+      "metric:search:",
+      "service:search",
+      "log:cart:",
+      "metric:cart:",
+      "service:cart",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t74:0",
+      "trace:t74:1",
+      "trace:t74:2",
+      "trace:t74:3",
+      "trace:t75:0",
+      "trace:t75:1",
+      "trace:t75:3",
+      "trace:t76:0",
+      "trace:t76:1",
+      "trace:t76:2",
+      "trace:t77:1",
+      "trace:t77:2",
+      "trace:t77:3",
+      "trace:t78:0",
+      "trace:t78:1",
+      "trace:t78:2",
+      "trace:t78:3",
+      "trace:t79:0",
+      "trace:t79:1",
+      "trace:t79:2",
+      "trace:t79:3",
+      "trace:t80:0",
+      "trace:t80:1",
+      "trace:t80:2",
+      "trace:t80:3",
+      "alert:checkout:",
+      "alert:catalog:",
+      "alert:search:",
+      "alert:redis:",
+      "alert:cart:"
+    ]
+  },
+  "tags": []
+}

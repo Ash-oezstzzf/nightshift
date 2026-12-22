@@ -1,0 +1,57 @@
+{
+  "id": "s21-charges-time-out",
+  "title": "Charges fail after a long wait",
+  "description": "Card charges take seconds and many fail.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 121,
+  "alert_tick": 69,
+  "faults": [
+    {
+      "type": "provider_timeout",
+      "target": "payment-provider",
+      "start_tick": 64,
+      "params": {
+        "timeout_rate": 0.4
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payment-provider",
+        "category": "dependency_timeout",
+        "accept_services": [
+          "payments"
+        ]
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "payments",
+        "params": {
+          "flag": "payment_provider_fallback",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:payments",
+      "dep:payments->payment-provider",
+      "log:payments:",
+      "metric:payments:",
+      "log:checkout:",
+      "metric:checkout:",
+      "service:checkout",
+      "trace:t66:3",
+      "trace:t67:2",
+      "trace:t69:2",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  }
+}

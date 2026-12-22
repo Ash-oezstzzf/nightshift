@@ -1,0 +1,55 @@
+{
+  "id": "s13-catalog-timeouts",
+  "title": "Product requests time out",
+  "description": "Product requests wait a long time and some fail.",
+  "split": "dev",
+  "seed": 113,
+  "alert_tick": 52,
+  "base": {
+    "replicas": {
+      "catalog": 4
+    }
+  },
+  "faults": [
+    {
+      "type": "pool_exhaustion",
+      "target": "catalog",
+      "start_tick": 40,
+      "params": {
+        "leak_per_tick": 0.08
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "pool_exhaustion"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "catalog"
+      }
+    ],
+    "relevant_evidence": [
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "trace:t48:0",
+      "trace:t48:3",
+      "trace:t49:0",
+      "trace:t49:2",
+      "trace:t50:1",
+      "trace:t51:3",
+      "trace:t52:0",
+      "alert:catalog:",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:search:"
+    ]
+  },
+  "tags": []
+}

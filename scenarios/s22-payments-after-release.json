@@ -1,0 +1,63 @@
+{
+  "id": "s22-payments-after-release",
+  "title": "Payment errors near a payments release",
+  "description": "Payments fail and the payments team released a change minutes ago.",
+  "split": "dev",
+  "seed": 122,
+  "alert_tick": 96,
+  "faults": [
+    {
+      "type": "provider_timeout",
+      "target": "payment-provider",
+      "start_tick": 90,
+      "params": {
+        "timeout_rate": 0.5
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "payments",
+      "tick": 91
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payment-provider",
+        "category": "dependency_timeout",
+        "accept_services": [
+          "payments"
+        ]
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "payments",
+        "params": {
+          "flag": "payment_provider_fallback",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:payments",
+      "dep:payments->payment-provider",
+      "log:payments:",
+      "metric:payments:",
+      "log:checkout:",
+      "metric:checkout:",
+      "service:checkout",
+      "trace:t90:0",
+      "trace:t91:1",
+      "trace:t92:0",
+      "trace:t93:1",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

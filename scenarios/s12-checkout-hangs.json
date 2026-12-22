@@ -1,0 +1,50 @@
+{
+  "id": "s12-checkout-hangs",
+  "title": "Checkout hangs, then fails",
+  "description": "Orders hang for seconds before failing. A release also went out this morning.",
+  "split": "dev",
+  "seed": 112,
+  "alert_tick": 88,
+  "faults": [
+    {
+      "type": "pool_exhaustion",
+      "target": "checkout",
+      "start_tick": 70,
+      "params": {
+        "leak_per_tick": 0.05
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "checkout",
+      "tick": 76
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "checkout",
+        "category": "pool_exhaustion"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "checkout"
+      }
+    ],
+    "relevant_evidence": [
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "trace:t86:3",
+      "trace:t87:0",
+      "trace:t88:2",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

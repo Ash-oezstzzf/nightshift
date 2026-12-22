@@ -1,0 +1,86 @@
+{
+  "id": "s17-slow-after-release",
+  "title": "The shop is slow for everyone",
+  "description": "Pages are slow across the shop and a product release just went out.",
+  "split": "dev",
+  "seed": 117,
+  "alert_tick": 63,
+  "faults": [
+    {
+      "type": "cache_outage",
+      "target": "redis",
+      "start_tick": 58
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "catalog",
+      "tick": 59
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "redis",
+        "category": "cache_outage"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "redis"
+      }
+    ],
+    "relevant_evidence": [
+      "service:redis",
+      "log:redis:",
+      "metric:redis:",
+      "log:auth:",
+      "metric:auth:",
+      "service:auth",
+      "log:catalog:",
+      "metric:catalog:",
+      "service:catalog",
+      "log:search:",
+      "metric:search:",
+      "service:search",
+      "log:cart:",
+      "metric:cart:",
+      "service:cart",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t58:0",
+      "trace:t58:1",
+      "trace:t58:2",
+      "trace:t58:3",
+      "trace:t59:0",
+      "trace:t59:1",
+      "trace:t59:2",
+      "trace:t59:3",
+      "trace:t60:0",
+      "trace:t60:1",
+      "trace:t60:2",
+      "trace:t60:3",
+      "trace:t61:0",
+      "trace:t61:1",
+      "trace:t61:2",
+      "trace:t61:3",
+      "trace:t62:0",
+      "trace:t62:1",
+      "trace:t62:2",
+      "trace:t62:3",
+      "trace:t63:0",
+      "trace:t63:1",
+      "trace:t63:2",
+      "trace:t63:3",
+      "alert:catalog:",
+      "alert:search:",
+      "alert:cart:",
+      "alert:redis:"
+    ]
+  },
+  "tags": []
+}

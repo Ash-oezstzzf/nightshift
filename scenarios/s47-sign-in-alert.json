@@ -1,0 +1,36 @@
+{
+  "id": "s47-sign-in-alert",
+  "title": "Sign-in errors alert",
+  "description": "The auth error-rate alert is firing.",
+  "split": "heldout",
+  "seed": 147,
+  "alert_tick": 63,
+  "noise": [
+    {
+      "type": "brief_blip",
+      "target": "auth",
+      "tick": 58,
+      "params": {
+        "ticks": 4,
+        "error_rate": 0.14
+      }
+    },
+    {
+      "type": "harmless_flag",
+      "tick": 56,
+      "params": {
+        "flag": "recommendations_v2"
+      }
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:auth:",
+      "log:auth:",
+      "alert:auth:",
+      "service:auth"
+    ]
+  },
+  "tags": []
+}

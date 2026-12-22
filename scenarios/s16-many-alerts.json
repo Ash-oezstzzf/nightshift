@@ -1,0 +1,75 @@
+{
+  "id": "s16-many-alerts",
+  "title": "Many services alert at once",
+  "description": "Several services became slow at the same minute.",
+  "split": "dev",
+  "seed": 116,
+  "alert_tick": 86,
+  "faults": [
+    {
+      "type": "cache_outage",
+      "target": "redis",
+      "start_tick": 82
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "redis",
+        "category": "cache_outage"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "restart_service",
+        "target": "redis"
+      }
+    ],
+    "relevant_evidence": [
+      "service:redis",
+      "log:redis:",
+      "metric:redis:",
+      "log:auth:",
+      "metric:auth:",
+      "service:auth",
+      "log:catalog:",
+      "metric:catalog:",
+      "service:catalog",
+      "log:search:",
+      "metric:search:",
+      "service:search",
+      "log:cart:",
+      "metric:cart:",
+      "service:cart",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "trace:t82:0",
+      "trace:t82:1",
+      "trace:t82:2",
+      "trace:t82:3",
+      "trace:t83:0",
+      "trace:t83:1",
+      "trace:t83:2",
+      "trace:t83:3",
+      "trace:t84:0",
+      "trace:t84:1",
+      "trace:t84:2",
+      "trace:t84:3",
+      "trace:t85:0",
+      "trace:t85:1",
+      "trace:t85:2",
+      "trace:t85:3",
+      "trace:t86:0",
+      "trace:t86:1",
+      "trace:t86:2",
+      "trace:t86:3",
+      "alert:catalog:",
+      "alert:search:",
+      "alert:cart:",
+      "alert:redis:"
+    ]
+  },
+  "tags": []
+}

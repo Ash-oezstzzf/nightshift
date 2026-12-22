@@ -1,0 +1,33 @@
+{
+  "id": "s42-odd-search-results",
+  "title": "Search results looked odd",
+  "description": "A colleague thinks search changed after a release; no alert is firing.",
+  "split": "dev",
+  "seed": 142,
+  "alert_tick": 96,
+  "trigger": {
+    "kind": "report",
+    "note": "Search results looked a bit odd after the release. Is search broken?"
+  },
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "search",
+      "tick": 88
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:search:",
+      "log:search:",
+      "alert:search:",
+      "metric:catalog:",
+      "log:catalog:",
+      "alert:catalog:",
+      "service:search",
+      "service:catalog"
+    ]
+  },
+  "tags": []
+}

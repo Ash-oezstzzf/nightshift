@@ -1,0 +1,63 @@
+{
+  "id": "s04-cart-errors",
+  "title": "Carts fail to load",
+  "description": "Adding items to a cart often fails. The cart error-rate alert is firing.",
+  "split": "heldout",
+  "seed": 104,
+  "alert_tick": 101,
+  "base": {
+    "versions": {
+      "cart": "v3.4.6"
+    }
+  },
+  "faults": [
+    {
+      "type": "bad_deploy",
+      "target": "cart",
+      "start_tick": 96,
+      "params": {
+        "error_rate": 0.4
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_flag",
+      "tick": 97,
+      "params": {
+        "flag": "recommendations_v2"
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "cart",
+        "category": "bad_deploy"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "cart",
+        "params": {
+          "to_version": "v3.4.6"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:cart:v3.4.7",
+      "service:cart",
+      "log:cart:",
+      "metric:cart:",
+      "trace:t97:3",
+      "trace:t98:2",
+      "trace:t100:1",
+      "trace:t101:3",
+      "alert:cart:",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

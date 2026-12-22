@@ -1,0 +1,33 @@
+{
+  "id": "s43-cart-alert",
+  "title": "Cart errors alert",
+  "description": "The cart error-rate alert is firing.",
+  "split": "dev",
+  "seed": 143,
+  "alert_tick": 75,
+  "noise": [
+    {
+      "type": "brief_blip",
+      "target": "cart",
+      "tick": 70,
+      "params": {
+        "ticks": 4,
+        "error_rate": 0.12
+      }
+    }
+  ],
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:cart:",
+      "log:cart:",
+      "alert:cart:",
+      "metric:checkout:",
+      "log:checkout:",
+      "alert:checkout:",
+      "service:cart",
+      "service:checkout"
+    ]
+  },
+  "tags": []
+}

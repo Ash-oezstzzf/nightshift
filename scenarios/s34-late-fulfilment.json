@@ -1,0 +1,68 @@
+{
+  "id": "s34-late-fulfilment",
+  "title": "Order confirmations are late",
+  "description": "Customers wait for confirmations. Checkout was released shortly after the trouble began.",
+  "split": "heldout",
+  "seed": 134,
+  "alert_tick": 102,
+  "base": {
+    "versions": {
+      "orders-worker": "v1.9.2"
+    }
+  },
+  "faults": [
+    {
+      "type": "crash_loop",
+      "target": "orders-worker",
+      "start_tick": 95
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "checkout",
+      "tick": 96
+    },
+    {
+      "type": "noisy_warnings",
+      "target": "postgres",
+      "params": {
+        "every": 2
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "orders-worker",
+        "category": "crash_loop"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "orders-worker",
+        "params": {
+          "to_version": "v1.9.2"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:orders-worker:v1.10.0",
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "log:orders-queue:",
+      "metric:orders-queue:",
+      "service:orders-queue",
+      "trace:t95:1",
+      "trace:t95:2",
+      "trace:t98:0",
+      "trace:t100:0",
+      "trace:t101:1",
+      "alert:orders-worker:"
+    ]
+  },
+  "tags": []
+}

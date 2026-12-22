@@ -1,0 +1,103 @@
+{
+  "id": "s53-products-and-payments",
+  "title": "Product pages refused, payments failing",
+  "description": "Alerts on the edge and on payments are firing together.",
+  "split": "dev",
+  "seed": 153,
+  "alert_tick": 61,
+  "faults": [
+    {
+      "type": "traffic_spike",
+      "target": "catalog",
+      "start_tick": 52,
+      "params": {
+        "multiplier": 4
+      }
+    },
+    {
+      "type": "bad_deploy",
+      "target": "payments",
+      "start_tick": 55,
+      "params": {
+        "error_rate": 0.4
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "traffic_spike"
+      },
+      {
+        "service": "payments",
+        "category": "bad_deploy"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "scale_service",
+        "target": "catalog",
+        "params": {
+          "replicas": 9
+        }
+      },
+      {
+        "action": "rollback_deploy",
+        "target": "payments",
+        "params": {
+          "to_version": "v1.12.2"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "log:api-gateway:",
+      "metric:api-gateway:",
+      "service:api-gateway",
+      "trace:t52:0",
+      "trace:t52:1",
+      "trace:t52:2",
+      "trace:t53:0",
+      "trace:t53:2",
+      "trace:t54:0",
+      "trace:t54:1",
+      "trace:t54:2",
+      "trace:t54:3",
+      "trace:t55:0",
+      "trace:t55:1",
+      "trace:t55:2",
+      "trace:t55:3",
+      "trace:t56:0",
+      "trace:t56:1",
+      "trace:t56:3",
+      "trace:t57:3",
+      "trace:t58:0",
+      "trace:t58:2",
+      "trace:t58:3",
+      "trace:t59:1",
+      "trace:t59:3",
+      "trace:t60:0",
+      "trace:t60:1",
+      "trace:t60:3",
+      "trace:t61:0",
+      "trace:t61:1",
+      "trace:t61:2",
+      "change:deploy:payments:v1.12.3",
+      "service:payments",
+      "log:payments:",
+      "metric:payments:",
+      "trace:t57:1",
+      "trace:t61:3",
+      "alert:web:",
+      "alert:api-gateway:",
+      "alert:catalog:",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

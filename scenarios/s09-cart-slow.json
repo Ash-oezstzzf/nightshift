@@ -1,0 +1,53 @@
+{
+  "id": "s09-cart-slow",
+  "title": "Carts respond slowly",
+  "description": "Cart updates are slow and database latency is up.",
+  "split": "heldout",
+  "seed": 109,
+  "alert_tick": 107,
+  "base": {
+    "replicas": {
+      "cart": 3
+    }
+  },
+  "faults": [
+    {
+      "type": "slow_query",
+      "target": "cart",
+      "start_tick": 102,
+      "params": {
+        "slowdown": 7
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "cart",
+        "category": "slow_query"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "cart",
+        "params": {
+          "to_version": "v3.3.0"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:cart:v3.3.1",
+      "service:cart",
+      "log:cart:",
+      "metric:cart:",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "alert:cart:",
+      "alert:postgres:"
+    ]
+  },
+  "tags": []
+}

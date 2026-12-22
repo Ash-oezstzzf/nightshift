@@ -1,0 +1,65 @@
+{
+  "id": "s07-fulfilment-slow",
+  "title": "Order fulfilment has slowed down",
+  "description": "Fulfilment jobs take much longer than usual. Other teams released changes around the same time.",
+  "split": "dev",
+  "seed": 107,
+  "alert_tick": 94,
+  "faults": [
+    {
+      "type": "slow_query",
+      "target": "orders-worker",
+      "start_tick": 88,
+      "params": {
+        "slowdown": 8
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "cart",
+      "tick": 89
+    },
+    {
+      "type": "noisy_warnings",
+      "target": "web",
+      "params": {
+        "every": 3
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "orders-worker",
+        "category": "slow_query"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "orders-worker",
+        "params": {
+          "to_version": "v1.7.4"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:orders-worker:v1.7.5",
+      "service:orders-worker",
+      "log:orders-worker:",
+      "metric:orders-worker:",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "log:orders-queue:",
+      "metric:orders-queue:",
+      "service:orders-queue",
+      "alert:orders-worker:",
+      "alert:postgres:"
+    ]
+  },
+  "tags": []
+}

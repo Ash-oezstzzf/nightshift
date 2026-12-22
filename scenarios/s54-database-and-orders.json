@@ -1,0 +1,74 @@
+{
+  "id": "s54-database-and-orders",
+  "title": "Slow database and failing orders",
+  "description": "Database latency is up and orders fail as well.",
+  "split": "heldout",
+  "seed": 154,
+  "alert_tick": 88,
+  "faults": [
+    {
+      "type": "slow_query",
+      "target": "catalog",
+      "start_tick": 78,
+      "params": {
+        "slowdown": 8
+      }
+    },
+    {
+      "type": "bad_flag",
+      "target": "checkout",
+      "start_tick": 81,
+      "params": {
+        "flag": "one_click_checkout",
+        "error_rate": 0.4
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "catalog",
+        "category": "slow_query"
+      },
+      {
+        "service": "checkout",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "catalog",
+        "params": {
+          "to_version": "v4.0.3"
+        }
+      },
+      {
+        "action": "set_flag",
+        "target": "checkout",
+        "params": {
+          "flag": "one_click_checkout",
+          "value": false
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:catalog:v4.0.4",
+      "service:catalog",
+      "log:catalog:",
+      "metric:catalog:",
+      "log:postgres:",
+      "metric:postgres:",
+      "service:postgres",
+      "change:flag:one_click_checkout:t81",
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "alert:catalog:",
+      "alert:postgres:",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

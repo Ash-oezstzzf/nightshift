@@ -1,0 +1,62 @@
+{
+  "id": "s23-most-charges-fail",
+  "title": "Most card charges fail",
+  "description": "Few orders complete. Checkout and payments alerts are firing.",
+  "split": "dev",
+  "seed": 123,
+  "alert_tick": 57,
+  "faults": [
+    {
+      "type": "provider_timeout",
+      "target": "payment-provider",
+      "start_tick": 50,
+      "params": {
+        "timeout_rate": 0.75
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "payment-provider",
+        "category": "dependency_timeout",
+        "accept_services": [
+          "payments"
+        ]
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "payments",
+        "params": {
+          "flag": "payment_provider_fallback",
+          "value": true
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "service:payments",
+      "dep:payments->payment-provider",
+      "log:payments:",
+      "metric:payments:",
+      "log:checkout:",
+      "metric:checkout:",
+      "service:checkout",
+      "trace:t50:1",
+      "trace:t50:2",
+      "trace:t51:0",
+      "trace:t51:2",
+      "trace:t52:3",
+      "trace:t53:3",
+      "trace:t55:2",
+      "trace:t57:0",
+      "trace:t57:1",
+      "trace:t57:3",
+      "alert:checkout:",
+      "alert:payments:"
+    ]
+  },
+  "tags": []
+}

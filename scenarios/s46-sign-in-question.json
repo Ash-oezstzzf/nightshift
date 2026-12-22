@@ -1,0 +1,22 @@
+{
+  "id": "s46-sign-in-question",
+  "title": "Was sign-in down?",
+  "description": "A shopper could not sign in once; no alert is firing.",
+  "split": "heldout",
+  "seed": 146,
+  "alert_tick": 90,
+  "trigger": {
+    "kind": "report",
+    "note": "A shopper says they could not sign in a while ago. It works for me."
+  },
+  "truth": {
+    "incident": false,
+    "relevant_evidence": [
+      "metric:auth:",
+      "log:auth:",
+      "alert:auth:",
+      "service:auth"
+    ]
+  },
+  "tags": []
+}

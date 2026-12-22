@@ -1,0 +1,55 @@
+{
+  "id": "s28-order-form-errors",
+  "title": "The order form fails",
+  "description": "Placing an order fails for part of the customers. Checkout has seen several changes.",
+  "split": "dev",
+  "seed": 128,
+  "alert_tick": 62,
+  "faults": [
+    {
+      "type": "bad_flag",
+      "target": "checkout",
+      "start_tick": 57,
+      "params": {
+        "flag": "one_click_checkout",
+        "error_rate": 0.35
+      }
+    }
+  ],
+  "noise": [
+    {
+      "type": "harmless_deploy",
+      "target": "checkout",
+      "tick": 58
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "checkout",
+        "category": "bad_flag"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "set_flag",
+        "target": "checkout",
+        "params": {
+          "flag": "one_click_checkout",
+          "value": false
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:flag:one_click_checkout:t57",
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "trace:t59:0",
+      "trace:t60:0",
+      "alert:checkout:"
+    ]
+  },
+  "tags": []
+}

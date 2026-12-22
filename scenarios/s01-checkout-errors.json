@@ -1,0 +1,49 @@
+{
+  "id": "s01-checkout-errors",
+  "title": "Checkout is failing orders",
+  "description": "Customers see errors when they place an order. The checkout error-rate alert is firing.",
+  "split": "dev",
+  "tags": [
+    "think_subset"
+  ],
+  "seed": 101,
+  "alert_tick": 75,
+  "faults": [
+    {
+      "type": "bad_deploy",
+      "target": "checkout",
+      "start_tick": 70,
+      "params": {
+        "error_rate": 0.35
+      }
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "checkout",
+        "category": "bad_deploy"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "checkout",
+        "params": {
+          "to_version": "v2.3.0"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:checkout:v2.3.1",
+      "service:checkout",
+      "log:checkout:",
+      "metric:checkout:",
+      "trace:t71:1",
+      "trace:t72:0",
+      "trace:t74:1",
+      "alert:checkout:"
+    ]
+  }
+}

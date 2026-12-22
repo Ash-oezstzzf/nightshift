@@ -1,0 +1,50 @@
+{
+  "id": "s35-sign-in-down",
+  "title": "Nobody can sign in",
+  "description": "Sign-in fails for almost everyone.",
+  "split": "heldout",
+  "seed": 135,
+  "alert_tick": 59,
+  "faults": [
+    {
+      "type": "crash_loop",
+      "target": "auth",
+      "start_tick": 53
+    }
+  ],
+  "truth": {
+    "incident": true,
+    "root_causes": [
+      {
+        "service": "auth",
+        "category": "crash_loop"
+      }
+    ],
+    "fixes": [
+      {
+        "action": "rollback_deploy",
+        "target": "auth",
+        "params": {
+          "to_version": "v2.9.4"
+        }
+      }
+    ],
+    "relevant_evidence": [
+      "change:deploy:auth:v2.10.0",
+      "service:auth",
+      "log:auth:",
+      "metric:auth:",
+      "trace:t54:2",
+      "trace:t54:3",
+      "trace:t55:1",
+      "trace:t56:0",
+      "trace:t56:1",
+      "trace:t57:1",
+      "trace:t57:3",
+      "trace:t58:1",
+      "trace:t59:0",
+      "alert:auth:"
+    ]
+  },
+  "tags": []
+}
