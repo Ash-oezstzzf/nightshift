@@ -47,7 +47,9 @@ const NOTE_ERRORS: ErrorTexts = {
             formControlName="note"
             aria-required="true"
             [attr.aria-invalid]="error() ? true : null"
-            [attr.aria-describedby]="error() ? 'note-error note-hint' : 'note-hint'"
+            [attr.aria-describedby]="
+              locked ? 'report-reason' : error() ? 'note-error note-hint' : 'note-hint'
+            "
           ></textarea>
           @if (error(); as text) {
             <p id="note-error" class="field__error">{{ text }}</p>
@@ -91,9 +93,15 @@ export class ReportPanel {
   private readonly note = toSignal(this.form.controls.note.valueChanges, { initialValue: '' });
   protected readonly length = computed(() => this.note().length);
   protected readonly reason = this.store.investigateBlocked;
+  /** The role never allows it, so there is nothing to write either. */
+  protected readonly locked = this.store.roleText('start investigations') !== null;
   /** A refusal that belongs to no field. */
   protected readonly problem = signal<ApiProblem | null>(null);
   private readonly submitted = signal(false);
+
+  constructor() {
+    if (this.locked) this.form.disable();
+  }
 
   protected error(): string | null {
     return errorText(this.form.controls.note, NOTE_ERRORS, this.submitted());

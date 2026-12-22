@@ -207,7 +207,7 @@ app-status-banners:has(app-banner) {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     min-width: 0;
     padding: 0;
     border: 0;
@@ -215,13 +215,23 @@ app-status-banners:has(app-banner) {
     clip-path: none;
   }
 
+  /* A long user name wraps; the controls never do. */
+  .header__actions .button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .mode-switch__option {
+    padding-inline: var(--space-3);
+  }
+
   /* Icon only: the label stays for screen readers and in the tooltip. */
-  .button.header__theme {
+  .button.header__icon {
     min-width: var(--target-min);
     padding-inline: var(--space-2);
   }
 
-  .header__theme-label {
+  .header__icon-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -243,6 +253,15 @@ app-status-banners:has(app-banner) {
 
   .header__inner {
     gap: var(--space-5);
+  }
+
+  .header__actions,
+  .header__actions--open {
+    gap: var(--space-3);
+  }
+
+  .mode-switch__option {
+    padding-inline: var(--space-4);
   }
 
   .clock__time {

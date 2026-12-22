@@ -1,5 +1,7 @@
+import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
-import { liveGuard, signInGuard } from './core/guards';
+import { AuthService } from './core/auth.service';
+import { liveGuard, passwordGuard, signInGuard } from './core/guards';
 
 /**
  * The whole route table. Every page is loaded on demand. Path params arrive as inputs
@@ -11,6 +13,13 @@ export const routes: Routes = [
     title: 'Sign in',
     canActivate: [signInGuard],
     loadComponent: () => import('./features/auth/sign-in.page').then((m) => m.SignInPage),
+  },
+  {
+    path: 'password',
+    title: () =>
+      inject(AuthService).mustChangePassword() ? 'Choose your own password' : 'Change password',
+    canActivate: [passwordGuard],
+    loadComponent: () => import('./features/auth/password.page').then((m) => m.PasswordPage),
   },
   {
     path: '',

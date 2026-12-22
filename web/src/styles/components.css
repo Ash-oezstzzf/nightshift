@@ -407,16 +407,50 @@ textarea.input {
   cursor: not-allowed;
 }
 
-/*
- * ---- Tables ----
- * Wrap a table in <div class="table-scroll" role="region" tabindex="0" aria-label="...">: then only the
- * table scrolls sideways, never the page, and the keyboard can scroll it.
- */
+/* ---- Scroll region: the edge fades where the content goes on ---- */
 
-.table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
+.scroll-region {
+  position: relative;
+  display: block;
+  min-width: 0;
+  isolation: isolate;
 }
+
+.scroll-region__box {
+  overflow: auto;
+}
+
+/* As wide as what is in it, so that a wide table counts as something to scroll to. */
+.scroll-region__content {
+  min-width: min-content;
+}
+
+.scroll-region::before,
+.scroll-region::after {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+  content: '';
+}
+
+.scroll-region--more-below::before {
+  display: block;
+  height: var(--space-6);
+  inset-inline: 0 var(--scrollbar-end, 0);
+  inset-block-end: var(--scrollbar-bottom, 0);
+  background: linear-gradient(to bottom, transparent, var(--color-surface));
+}
+
+.scroll-region--more-aside::after {
+  display: block;
+  width: var(--space-6);
+  inset-block: 0 var(--scrollbar-bottom, 0);
+  inset-inline-end: var(--scrollbar-end, 0);
+  background: linear-gradient(to right, transparent, var(--color-surface));
+}
+
+/* ---- Tables: a wide one goes into <app-scroll-region>, so that the page never scrolls sideways ---- */
 
 .table {
   width: 100%;
@@ -645,5 +679,20 @@ app-skeleton {
 
   .skeleton__block {
     border: var(--border) solid GrayText;
+  }
+
+  /* A dashed edge in place of the fade. */
+  .scroll-region--more-below::before,
+  .scroll-region--more-aside::after {
+    background: none;
+    border: 0 dashed CanvasText;
+  }
+
+  .scroll-region--more-below::before {
+    border-block-end-width: 2px;
+  }
+
+  .scroll-region--more-aside::after {
+    border-inline-end-width: 2px;
   }
 }

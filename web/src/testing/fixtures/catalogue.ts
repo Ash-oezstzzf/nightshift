@@ -182,7 +182,11 @@ export const USERNAMES: Readonly<Record<Role, string>> = {
 
 /** The answer to a sign-in. The token is a fixed test value, not a secret. */
 export function sessionFor(role: Role): SessionInfo {
-  return { user: { username: USERNAMES[role], role }, csrf_token: `test-csrf-token-${role}` };
+  return {
+    user: { username: USERNAMES[role], role },
+    csrf_token: `test-csrf-token-${role}`,
+    must_change_password: false,
+  };
 }
 
 export const READY: ReadyStatus = {
@@ -198,34 +202,47 @@ export const NOT_READY: ReadyStatus = {
   checks: { ...READY.checks, audit_log: 'failed' },
 };
 
-/** GET /audit */
-export const AUDIT_ENTRIES: readonly AuditEntry[] = [
-  {
-    seq: 1,
-    at: '2026-12-17T21:04:11.120Z',
-    actor: 'ash',
-    role: 'approver',
-    action: 'incident.started',
-    target: 'inc-a10000000001',
-    outcome: 'success',
-    details: {},
-    request_id: '6f1c2a34-0000-4000-8000-000000000002',
-    client_ip: '127.0.0.1',
-    prev_hash: '1'.repeat(64),
-    hash: '2'.repeat(64),
-  },
-  {
-    seq: 0,
-    at: '2026-12-17T21:03:40.002Z',
-    actor: 'ash',
-    role: 'approver',
-    action: 'auth.login',
-    target: null,
-    outcome: 'success',
-    details: {},
-    request_id: '6f1c2a34-0000-4000-8000-000000000001',
-    client_ip: '127.0.0.1',
-    prev_hash: '0'.repeat(64),
-    hash: '1'.repeat(64),
-  },
+type AuditRow = [
+  at: string,
+  who: [name: string, role: string],
+  action: string,
+  target: string | null,
+  outcome: AuditEntry['outcome'],
 ];
+
+const ASH: AuditRow[1] = ['ash', 'approver'];
+const OMAR: AuditRow[1] = ['omar', 'operator'];
+
+const AUDIT_ROWS: readonly AuditRow[] = [
+  ['21:04:11.120', ASH, 'investigation.started', 'inc-a10000000001', 'success'],
+  ['21:03:40.002', ASH, 'auth.login', null, 'success'],
+  ['20:59:12.518', OMAR, 'auth.logout', null, 'success'],
+  ['20:51:07.244', OMAR, 'authz.denied', '/api/v1/incidents/inc-a30000000003/approve', 'denied'],
+  ['20:48:30.907', OMAR, 'sim.advanced', null, 'success'],
+  ['20:47:55.310', OMAR, 'sim.reset', 's01-checkout-errors-after-deploy', 'success'],
+  ['20:47:02.076', OMAR, 'user.password_changed', null, 'success'],
+  ['20:46:41.633', OMAR, 'user.password_change_refused', null, 'failure'],
+  ['20:46:09.815', OMAR, 'auth.login', null, 'success'],
+  ['20:45:20.400', ['cli', 'admin'], 'user.added', 'omar', 'success'],
+];
+
+/** GET /audit, newest first. */
+export const AUDIT_ENTRIES: readonly AuditEntry[] = AUDIT_ROWS.map(
+  ([time, [actor, role], action, target, outcome], index) => {
+    const seq = AUDIT_ROWS.length - 1 - index;
+    return {
+      seq,
+      at: `2026-12-17T${time}Z`,
+      actor,
+      role,
+      action,
+      target,
+      outcome,
+      details: {},
+      request_id: `6f1c2a34-0000-4000-8000-${String(seq + 1).padStart(12, '0')}`,
+      client_ip: '127.0.0.1',
+      prev_hash: String(seq).repeat(64),
+      hash: String((seq + 1) % 10).repeat(64),
+    };
+  },
+);

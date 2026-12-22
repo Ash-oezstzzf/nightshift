@@ -46,7 +46,7 @@ HTML_CSP = (
 )
 API_CSP = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 PERMISSIONS_POLICY = (
-    "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), "
+    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
     "magnetometer=(), microphone=(), payment=(), usb=()"
 )
 HSTS_VALUE = "max-age=63072000; includeSubDomains"

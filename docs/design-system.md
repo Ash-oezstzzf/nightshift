@@ -16,7 +16,7 @@ its report. It doesn't quietly diverge.
 A night shift keeps a log. Nightshift's hero is the investigation read as a **watch log**: a left
 gutter of elapsed time in tabular figures, one entry per step, each with what the agent did, why
 it did it, and the evidence it got back. Everything else stays quiet and disciplined: flat
-surfaces, thin lines, no gradients, no decoration. The one bold element is the log and the shift
+surfaces, thin lines, no decoration. The only gradient is the fade that shows where a box scrolls on. The one bold element is the log and the shift
 clock in the header (the simulated time, large, in tabular figures).
 
 ## Colour

@@ -1,4 +1,4 @@
-/* Sign-in page. Owned by the dashboard agent. */
+/* Sign-in page, and the page that changes the password, which shares its form. */
 
 .sign-in__columns {
   display: grid;
@@ -40,14 +40,20 @@
   min-height: calc(2 * 1em * var(--leading-body));
 }
 
-.sign-in__problem {
+.sign-in__problem,
+.sign-in__done {
   display: flex;
   gap: var(--space-2);
   color: var(--status-bad);
   overflow-wrap: anywhere;
 }
 
-.sign-in__problem .icon {
+.sign-in__done {
+  color: var(--status-ok);
+}
+
+.sign-in__problem .icon,
+.sign-in__done .icon {
   margin-block-start: 0.15em;
 }
 
@@ -56,6 +62,18 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
+}
+
+.password-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.password-head__back {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
 }
 
 @media (min-width: 768px) {

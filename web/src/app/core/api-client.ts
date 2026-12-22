@@ -11,6 +11,7 @@ import type {
   IncidentRecord,
   IncidentSummary,
   LoginRequest,
+  PasswordRequest,
   PostmortemResponse,
   ReadyStatus,
   ResetRequest,
@@ -27,6 +28,13 @@ export const API_BASE = '/api/v1';
 /** A gateway answer without our envelope means the server behind the proxy is down. */
 const GATEWAY_STATUSES: readonly number[] = [502, 503, 504];
 
+/** Errors in the shape of a request are named by place, "body.note"; the forms know them as "note". */
+function fieldNames(fields: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([path, message]) => [path.replace(/^body\./, ''), message]),
+  );
+}
+
 export function toProblem(error: unknown): ApiProblem {
   if (error instanceof ApiProblem) return error;
   if (!(error instanceof HttpErrorResponse)) {
@@ -42,7 +50,7 @@ export function toProblem(error: unknown): ApiProblem {
       code: body.error.code,
       message: body.error.message,
       requestId: body.error.request_id || headerId,
-      fields: body.error.fields,
+      fields: fieldNames(body.error.fields),
       retryAfterS,
     });
   }
@@ -98,6 +106,11 @@ export class ApiClient {
   /** Null when nobody is signed in. */
   session(): Promise<SessionInfo | null> {
     return this.get('/auth/session');
+  }
+
+  /** Every other session of the person ends; the answer is this browser's new one. */
+  changePassword(body: PasswordRequest): Promise<SessionInfo> {
+    return this.post('/auth/password', body);
   }
 
   scenarios(): Promise<Scenario[]> {

@@ -38,6 +38,6 @@ export class DashboardSkeleton {
   protected readonly panels = computed(() =>
     this.auth.can('operator')
       ? ['alerts', 'report', 'incidents', 'controls']
-      : ['alerts', 'incidents'],
+      : ['alerts', 'report', 'incidents'],
   );
 }

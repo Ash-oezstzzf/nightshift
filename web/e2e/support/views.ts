@@ -76,6 +76,22 @@ const heldFix =
     await expect(app.page.locator('.watch').getByText(text)).toBeVisible();
   };
 
+/** A password the mock accepts. */
+export const NEW_PASSWORD = 'quiet-harbour-lantern';
+
+/** Fills in the password form and sends it. */
+export async function fillPassword(
+  page: Page,
+  current: string,
+  next: string,
+  again = next,
+): Promise<void> {
+  await page.getByLabel('Current password', { exact: true }).fill(current);
+  await page.getByLabel('New password', { exact: true }).fill(next);
+  await page.getByLabel('New password again', { exact: true }).fill(again);
+  await button(page, 'Change password').click();
+}
+
 const pickFault = async (page: Page, fault: string): Promise<void> => {
   await page.getByLabel('Fault', { exact: true }).selectOption({ label: fault });
 };
@@ -129,6 +145,50 @@ export const VIEWS: readonly View[] = [
       await app.mock.set({ state: 'offline' });
       await app.open('/sign-in');
       await expect(app.page.getByText("Can't reach the Nightshift server")).toBeVisible();
+    },
+  },
+  // ---- Password
+  {
+    name: 'password',
+    open: async (app) => {
+      await app.open('/', 'nia');
+      await expect(app.page.getByText('Your password is temporary.')).toBeVisible();
+    },
+  },
+  { name: 'password-signed-in', open: (app) => app.open('/password', 'viewer') },
+  {
+    name: 'password-invalid',
+    open: async (app) => {
+      await app.open('/password', 'nia');
+      await fillPassword(app.page, '', 'too-short', 'something-else');
+      await expect(app.page.getByText('Enter your current password.')).toBeVisible();
+    },
+  },
+  {
+    name: 'password-refused',
+    open: async (app) => {
+      app.gate.expectFailure(/auth\/password$/, 422);
+      await app.open('/password', 'nia');
+      await fillPassword(app.page, PASSWORD, 'password-1234567');
+      await expect(app.page.getByText('too easy to guess.')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'password-limited',
+    open: async (app) => {
+      app.gate.expectFailure(/auth\/password$/, 429);
+      await app.open('/password', 'viewer');
+      await app.mock.set({ state: 'rate-limited' });
+      await fillPassword(app.page, PASSWORD, NEW_PASSWORD);
+      await expect(app.page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'password-changed',
+    open: async (app) => {
+      await app.open('/password', 'operator');
+      await fillPassword(app.page, PASSWORD, NEW_PASSWORD);
+      await expect(app.page.locator('.sign-in__done')).toBeVisible();
     },
   },
   // ---- Dashboard

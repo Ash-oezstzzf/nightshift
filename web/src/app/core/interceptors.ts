@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { API_BASE, toProblem } from './api-client';
-import { AuthService } from './auth.service';
+import { AuthService, PASSWORD_URL } from './auth.service';
 import { ConnectionService } from './connection.service';
 
 const isApi = (url: string): boolean => url.startsWith(`${API_BASE}/`);
@@ -18,7 +18,10 @@ export const csrfInterceptor: HttpInterceptorFn = (request, next) => {
 /** Here a 401 is an ordinary answer: the password was wrong. */
 const EXPECTED_401 = [`${API_BASE}/auth/login`];
 
-/** Any other 401 means the session is gone: go to the sign-in page and say so. */
+/**
+ * Any other 401 means the session is gone: go to the sign-in page and say so. With a temporary password
+ * the server refuses everything until it is replaced: go to the page for that.
+ */
 export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   if (!isApi(request.url) || EXPECTED_401.includes(request.url)) return next(request);
   const auth = inject(AuthService);
@@ -30,6 +33,13 @@ export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
         if (error instanceof HttpErrorResponse && error.status === 401 && auth.session()) {
           auth.expire(router.url);
           void router.navigateByUrl('/sign-in');
+        } else if (
+          toProblem(error).code === 'password_change_required' &&
+          auth.session() &&
+          !auth.mustChangePassword()
+        ) {
+          auth.requirePasswordChange(router.url);
+          void router.navigateByUrl(PASSWORD_URL);
         }
       },
     }),

@@ -12,7 +12,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { toProblem } from '../../core/api-client';
-import { type ApiProblem, describeProblem, plural } from '../../core/api-problem';
+import { type ApiProblem, describeProblem, waitTime } from '../../core/api-problem';
 import { AuthService } from '../../core/auth.service';
 import { ConnectionService } from '../../core/connection.service';
 import { Banner } from '../../shared/banner';
@@ -178,9 +178,7 @@ export class SignInPage {
       case 'unauthenticated':
         return problem.message;
       case 'rate_limited':
-        return `Too many attempts. Wait ${
-          problem.retryAfterS ? plural(problem.retryAfterS, 'second') : 'a minute'
-        }, then try again.`;
+        return `Too many attempts. Wait ${waitTime(problem)}, then try again.`;
       default: {
         const { what, action } = describeProblem(problem);
         return `${what} ${action}`;

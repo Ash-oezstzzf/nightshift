@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -21,7 +21,7 @@ import { ShiftClock } from './shift-clock';
 @Component({
   selector: 'app-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink, ShiftClock],
+  imports: [Icon, RouterLink, RouterLinkActive, ShiftClock],
   host: { '(keydown.escape)': 'closeMenu()' },
   template: `
     <header class="header">
@@ -63,14 +63,26 @@ import { ShiftClock } from './shift-clock';
               }})
             </p>
           }
+          @if (user()) {
+            <a
+              class="button button--quiet header__icon"
+              title="Change password"
+              routerLink="/password"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+            >
+              <app-icon name="key" />
+              <span class="header__icon-label">Change password</span>
+            </a>
+          }
           <button
             type="button"
-            class="button button--quiet header__theme"
+            class="button button--quiet header__icon"
             [title]="themeLabel()"
             (click)="theme.toggle()"
           >
             <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
-            <span class="header__theme-label">{{ themeLabel() }}</span>
+            <span class="header__icon-label">{{ themeLabel() }}</span>
           </button>
           @if (user()) {
             <button type="button" class="button button--secondary" (click)="signOut.emit()">

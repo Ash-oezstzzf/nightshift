@@ -43,6 +43,7 @@ const CODES: ReadonlySet<string> = new Set<ErrorCode>([
   'not_found',
   'busy',
   'stale_proposal',
+  'password_change_required',
   'wrong_state',
   'rate_limited',
   'payload_too_large',
@@ -76,6 +77,13 @@ export function plural(n: number, one: string): string {
   return `${n} ${one}${n === 1 ? '' : 's'}`;
 }
 
+/** "30 seconds", and minutes for a long wait. */
+export function waitTime(problem: ApiProblem): string {
+  const seconds = problem.retryAfterS;
+  if (!seconds) return 'a minute';
+  return seconds > 90 ? plural(Math.ceil(seconds / 60), 'minute') : plural(seconds, 'second');
+}
+
 /** The words for a problem, in the design system's voice: what happened, then what to do. */
 export function describeProblem(problem: ApiProblem): ProblemText {
   switch (problem.code) {
@@ -94,9 +102,7 @@ export function describeProblem(problem: ApiProblem): ProblemText {
     case 'rate_limited':
       return {
         what: 'Too many requests in a short time.',
-        action: problem.retryAfterS
-          ? `Wait ${plural(problem.retryAfterS, 'second')}, then try again.`
-          : 'Wait a minute, then try again.',
+        action: `Wait ${waitTime(problem)}, then try again.`,
       };
     case 'stale_proposal':
       return {
@@ -109,6 +115,8 @@ export function describeProblem(problem: ApiProblem): ProblemText {
       return { what: 'Your session ended.', action: 'Sign in again.' };
     case 'csrf_failed':
       return { what: "Your session couldn't be confirmed.", action: 'Sign in again.' };
+    case 'password_change_required':
+      return { what: 'Your password is temporary.', action: 'Choose your own password first.' };
     case 'forbidden':
       return {
         what: "Your role can't do this.",

@@ -85,9 +85,10 @@ describe('App shell', () => {
     await router.navigateByUrl(url);
     await fixture.whenStable();
   }
-  async function signIn(): Promise<void> {
+  async function signIn(temporary = false): Promise<void> {
     const answer = TestBed.inject(AuthService).signIn('ash', 'x');
-    http.expectOne('/api/v1/auth/login').flush(sessionFor('approver'));
+    const session = { ...sessionFor('approver'), must_change_password: temporary };
+    http.expectOne('/api/v1/auth/login').flush(session);
     await answer;
   }
 
@@ -138,6 +139,28 @@ describe('App shell', () => {
     expect(page.querySelector('.clock')).toBeNull();
     expect(document.activeElement?.id).toBe('main');
     expect(connection.stop).toHaveBeenCalled();
+  });
+
+  it('leads to the password page from the header, in Live mode only', async () => {
+    await signIn();
+    await open('/password');
+    expect(document.title).toBe('Change password | Nightshift');
+    const link = find<HTMLAnchorElement>('a.header__icon');
+    expect(link.textContent?.trim()).toBe('Change password');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    await open('/replays');
+    expect(page.querySelector('a.header__icon')).toBeNull();
+  });
+
+  it('opens the password page instead of the shop with a temporary password', async () => {
+    await signIn(true);
+    modelMissing.set(true);
+    await open('/');
+    expect(router.url).toBe('/password');
+    expect(document.title).toBe('Choose your own password | Nightshift');
+    expect(page.querySelectorAll('.banner')).toHaveLength(1);
+    expect(text('.banner')).toContain('Your password is temporary.');
+    expect(button('Sign out')).toBeTruthy();
   });
 
   it('skips to the content without changing the address', async () => {

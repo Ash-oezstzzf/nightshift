@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { errorEnvelope, sessionFor } from '../../testing/fixtures';
 import { ApiClient } from './api-client';
 import { AuthService, SESSION_ENDED } from './auth.service';
-import { liveGuard, signInGuard } from './guards';
+import { liveGuard, passwordGuard, signInGuard } from './guards';
 import { ConnectionService } from './connection.service';
 import { csrfInterceptor, offlineInterceptor, sessionInterceptor } from './interceptors';
 import { ModeService, REPLAY_ONLY } from './mode.service';
@@ -35,6 +35,7 @@ function setup(replayOnly = false) {
         { path: '', pathMatch: 'full', component: Stub, canActivate: [liveGuard] },
         { path: 'incidents/:id', component: Stub, canActivate: [liveGuard] },
         { path: 'sign-in', component: Stub, canActivate: [signInGuard] },
+        { path: 'password', component: Stub, canActivate: [passwordGuard] },
         { path: 'replays', component: Stub },
         { path: 'replays/:id', component: Stub },
       ]),
@@ -47,9 +48,14 @@ function setup(replayOnly = false) {
   };
 }
 
-async function signedIn(auth: AuthService, http: HttpTestingController): Promise<void> {
+async function signedIn(
+  auth: AuthService,
+  http: HttpTestingController,
+  temporary = false,
+): Promise<void> {
   const answer = auth.signIn('ash', 'a password');
-  http.expectOne('/api/v1/auth/login').flush(sessionFor('approver'));
+  const session = { ...sessionFor('approver'), must_change_password: temporary };
+  http.expectOne('/api/v1/auth/login').flush(session);
   await answer;
 }
 
@@ -102,6 +108,21 @@ describe('AuthService', () => {
     await done;
     expect(auth.session()).toBeNull();
     expect(auth.csrfToken()).toBeNull();
+  });
+
+  it('replaces the session and its token after a new password', async () => {
+    const { auth, http } = setup();
+    await signedIn(auth, http, true);
+    expect(auth.mustChangePassword()).toBe(true);
+    const done = auth.changePassword('old one', 'new one');
+    const call = http.expectOne('/api/v1/auth/password');
+    const { request } = call;
+    expect(request.body).toEqual({ current_password: 'old one', new_password: 'new one' });
+    expect(request.headers.get('X-CSRF-Token')).toBe('test-csrf-token-approver');
+    call.flush({ ...sessionFor('approver'), csrf_token: 'a-new-token' });
+    await done;
+    expect(auth.csrfToken()).toBe('a-new-token');
+    expect(auth.mustChangePassword()).toBe(false);
   });
 
   it('gives the return address once and never the sign-in page', () => {
@@ -166,6 +187,39 @@ describe('interceptors', () => {
     expect(auth.takeReturnUrl()).toBe('/incidents/inc-1');
   });
 
+  it('goes to the password page once when the server says the password is temporary', async () => {
+    const { auth, http, router } = setup();
+    await signedIn(auth, http);
+    await router.navigateByUrl('/incidents/inc-1');
+    const go = vi.spyOn(router, 'navigateByUrl');
+    const api = TestBed.inject(ApiClient);
+    const calls = Promise.allSettled([api.state(), api.incidents()]);
+    const refusal = [
+      errorEnvelope('password_change_required'),
+      { status: 403, statusText: 'Forbidden' },
+    ] as const;
+    http.expectOne('/api/v1/state').flush(...refusal);
+    http.expectOne('/api/v1/incidents').flush(...refusal);
+    await calls;
+    await settle();
+    expect(go).toHaveBeenCalledExactlyOnceWith('/password');
+    expect(router.url).toBe('/password');
+    expect(auth.takeReturnUrl()).toBe('/incidents/inc-1');
+  });
+
+  it('stays where it is when only the role is too low', async () => {
+    const { auth, http, router } = setup();
+    await signedIn(auth, http);
+    await router.navigateByUrl('/');
+    const call = TestBed.inject(ApiClient).audit();
+    http
+      .expectOne('/api/v1/audit?limit=100')
+      .flush(errorEnvelope('forbidden'), { status: 403, statusText: 'Forbidden' });
+    await expect(call).rejects.toMatchObject({ code: 'forbidden' });
+    expect(router.url).toBe('/');
+    expect(auth.mustChangePassword()).toBe(false);
+  });
+
   it('leaves a wrong password to the sign-in form', async () => {
     const { auth, http, router } = setup();
     const attempt = auth.signIn('ash', 'wrong');
@@ -195,6 +249,39 @@ describe('guards and ModeService', () => {
     await navigation;
     expect(router.url).toBe('/');
     expect(TestBed.inject(ModeService).mode()).toBe('live');
+  });
+
+  it('opens only the password page and Replay with a temporary password', async () => {
+    const { auth, http, router } = setup();
+    await signedIn(auth, http, true);
+    await router.navigateByUrl('/incidents/inc-1');
+    expect(router.url).toBe('/password');
+    await router.navigateByUrl('/replays');
+    expect(router.url).toBe('/replays');
+    await router.navigateByUrl('/');
+    expect(router.url).toBe('/password');
+    // The first page the person wanted, not the last link they tried.
+    expect(auth.takeReturnUrl()).toBe('/incidents/inc-1');
+  });
+
+  it('keeps that page in mind when the session ends before the password is changed', async () => {
+    const { auth, http, router } = setup();
+    await signedIn(auth, http, true);
+    await router.navigateByUrl('/incidents/inc-1');
+    auth.expire('/password');
+    expect(auth.takeReturnUrl()).toBe('/incidents/inc-1');
+  });
+
+  it('asks people to sign in before they change the password', async () => {
+    const { auth, http, router } = setup();
+    const navigation = router.navigateByUrl('/password');
+    await settle();
+    http.expectOne('/api/v1/auth/session').flush(null);
+    await navigation;
+    expect(router.url).toBe('/sign-in');
+    expect(auth.takeReturnUrl()).toBe('/password');
+    await router.navigateByUrl('/password?mode=replay');
+    expect(router.url).toBe('/replays');
   });
 
   it('shows the sign-in page when the server is away', async () => {

@@ -283,6 +283,12 @@ describe('Dashboard', () => {
       expect(page.querySelector('[role="alert"]')).toBeNull();
     });
 
+    it('says nothing about a temporary password: the page for it does', async () => {
+      api.state.mockRejectedValue(problem({ status: 403, code: 'password_change_required' }));
+      await open();
+      expect(page.querySelector('.error-panel')).toBeNull();
+    });
+
     it('leaves the offline message to the banner', async () => {
       server.set('offline');
       api.state.mockRejectedValue(problem({ status: 0, code: 'offline' }));
@@ -448,7 +454,15 @@ describe('Dashboard', () => {
         "Shop controls Your role (viewer) can't change the shop. Ask someone with the operator role.",
       );
       expect(controls.querySelector('button, input, select')).toBeNull();
-      expect(page.querySelector('app-report-panel, app-audit-panel')).toBeNull();
+      const report = panel('Report a problem');
+      const reason =
+        "Your role (viewer) can't start investigations. Ask someone with the operator role.";
+      expect(clean(report)).toContain(reason);
+      expect(button('Start investigation', report).disabled).toBe(true);
+      const note = find<HTMLTextAreaElement>('#note');
+      expect(note.disabled).toBe(true);
+      expect(clean(page.querySelector(`#${note.getAttribute('aria-describedby')}`))).toBe(reason);
+      expect(clean(panel('Audit log'))).toBe('Audit log Only approvers can read the audit log.');
       expect(api.faultTypes).not.toHaveBeenCalled();
       expect(api.audit).not.toHaveBeenCalled();
     });
@@ -456,11 +470,13 @@ describe('Dashboard', () => {
     it('gives an operator the controls and an approver the audit log too', async () => {
       await open('operator');
       expect(button('Inject fault').disabled).toBe(false);
-      expect(page.querySelector('app-audit-panel')).toBeNull();
+      expect(find<HTMLTextAreaElement>('#note').disabled).toBe(false);
+      expect(clean(panel('Audit log'))).toBe('Audit log Only approvers can read the audit log.');
+      expect(api.audit).not.toHaveBeenCalled();
       fixture.destroy();
       await open('approver');
       const rows = [...panel('Audit log').querySelectorAll('tbody tr')].map(clean);
-      expect(rows[0]).toContain('ash (approver)incident.started inc-a10000000001 Done');
+      expect(rows[0]).toContain('ash (approver)investigation.started inc-a10000000001 Done');
       expect(rows[1]).toContain('auth.loginNone Done');
     });
   });

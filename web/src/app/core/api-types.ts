@@ -377,6 +377,8 @@ export interface UserInfo {
 export interface SessionInfo {
   user: UserInfo;
   csrf_token: string;
+  /** Signed in with a temporary password: until it is replaced, other routes answer 403. */
+  must_change_password: boolean;
 }
 
 export interface HealthInfo {
@@ -397,6 +399,7 @@ export type ErrorCode =
   | 'not_found'
   | 'busy'
   | 'stale_proposal'
+  | 'password_change_required'
   | 'wrong_state'
   | 'rate_limited'
   | 'payload_too_large'
@@ -436,6 +439,11 @@ export interface AuditEntry {
 export interface LoginRequest {
   username: string;
   password: string;
+}
+
+export interface PasswordRequest {
+  current_password: string;
+  new_password: string;
 }
 
 export interface ResetRequest {

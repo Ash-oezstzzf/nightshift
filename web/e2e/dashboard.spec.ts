@@ -1,7 +1,8 @@
+import { tabTo } from './support/keyboard';
 import { expect, test } from './support/test';
 import { button, startRun } from './support/views';
 
-test('a viewer sees the shop and why nothing can be started', async ({ app, page }) => {
+test('a viewer sees the shop and why nothing can be started', async ({ app, page, gate }) => {
   await app.open('/', 'viewer');
   const investigate = button(page, /^Investigate/).first();
   await expect(investigate).toBeDisabled();
@@ -12,22 +13,55 @@ test('a viewer sees the shop and why nothing can be started', async ({ app, page
     page.getByText("Your role (viewer) can't change the shop. Ask someone with the operator role."),
   ).toBeVisible();
   await expect(button(page, 'Inject fault')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Audit log' })).toHaveCount(0);
+  const report = page.getByRole('region', { name: 'Report a problem' });
+  const reason =
+    "Your role (viewer) can't start investigations. Ask someone with the operator role.";
+  await expect(report.getByLabel('What looks wrong?')).toBeDisabled();
+  await expect(button(page, 'Start investigation')).toBeDisabled();
+  await expect(button(page, 'Start investigation')).toHaveAccessibleDescription(reason);
+  await expect(page.getByText('Only approvers can read the audit log.')).toBeVisible();
+  expect(gate.requests.filter((url) => url.includes('/audit'))).toEqual([]);
 });
 
-test('an operator can investigate and change the shop, but has no audit log', async ({
+test('an operator can investigate and change the shop, but not read the audit log', async ({
   app,
   page,
+  gate,
 }) => {
   await app.open('/', 'operator');
   await expect(button(page, /^Investigate/).first()).toBeEnabled();
   await expect(button(page, 'Inject fault')).toBeEnabled();
-  await expect(page.getByRole('heading', { name: 'Audit log' })).toHaveCount(0);
+  await expect(page.getByLabel('What looks wrong?')).toBeEnabled();
+  await expect(page.getByText('Only approvers can read the audit log.')).toBeVisible();
+  expect(gate.requests.filter((url) => url.includes('/audit'))).toEqual([]);
 });
 
 test('an approver also reads the audit log', async ({ app, page }) => {
   await app.open('/', 'approver');
   await expect(page.getByRole('region', { name: 'Audit log' }).getByRole('table')).toBeVisible();
+});
+
+test('lists that scroll show that there is more, and the keyboard scrolls them', async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await app.open('/', 'approver');
+  const box = (name: string) => page.getByRole('region', { name, exact: true });
+  for (const [name, more, key] of [
+    ['Incidents, newest first', /scroll-region--more-below/, 'End'],
+    ['Audit log entries, newest first', /scroll-region--more-aside/, 'ArrowRight'],
+  ] as const) {
+    const region = page.locator('app-scroll-region').filter({ has: box(name) });
+    await expect(region).toHaveClass(more);
+    await tabTo(page, box(name));
+    await page.keyboard.press(key);
+    for (let i = 0; i < 20 && key === 'ArrowRight'; i++) await page.keyboard.press(key);
+    await expect(region).not.toHaveClass(more);
+  }
+  // With room for every column nothing is marked.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(page.locator('.scroll-region--more-aside')).toHaveCount(0);
 });
 
 test('service details open from the tile and give focus back', async ({ app, page }) => {

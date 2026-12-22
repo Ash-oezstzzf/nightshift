@@ -28,7 +28,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'app', testIgnore: ['pages.spec.ts', 'screenshots.spec.ts'] },
+    { name: 'app', testIgnore: ['pages.spec.ts', 'real.spec.ts', 'screenshots.spec.ts'] },
     { name: 'pages', testMatch: 'pages.spec.ts' },
   ],
 });

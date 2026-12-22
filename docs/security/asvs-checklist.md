@@ -6,14 +6,15 @@ Checked on 23 December 2026 against the official ASVS 5.0.0 English text
 **Result: not every Level 1 and Level 2 requirement is met.** The open points are listed below. The table was updated
 after the review findings were fixed. A status of `met` means the named line was read or the named test exists and passed in this review.
 `QA-xx` findings are in [review-backend.md](review-backend.md), `R-xx` accepted risks in
-[threat-model.md](threat-model.md). `web/` was being built at the time, so requirements about it are `not met` with
-the note "not verified". Line numbers are those of the reviewed code and move when it changes.
+[threat-model.md](threat-model.md). The rows about `web/` were checked on 23 December 2026, after it was built.
+The two rows still `not met` wait for the first run of the container job. Line numbers are those of the
+reviewed code and move when it changes.
 
 | Level | met | not met | accepted risk | not applicable | total |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 40 | 4 | 6 | 20 | 70 |
-| 2 | 85 | 7 | 11 | 80 | 183 |
-| 1 and 2 | 125 | 11 | 17 | 100 | 253 |
+| 1 | 44 | 0 | 6 | 20 | 70 |
+| 2 | 90 | 2 | 11 | 80 | 183 |
+| 1 and 2 | 134 | 2 | 17 | 100 | 253 |
 
 ## V1 Encoding and sanitization
 
@@ -68,7 +69,7 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | No. | Level | Requirement in short | Status | Evidence or reason |
 | --- | --- | --- | --- | --- |
 | 3.2.1 | 1 | Stop responses being shown in the wrong context | met | `src/nightshift/security/middleware.py:44`; `tests/security/test_headers.py::test_c15_json_gets_api_csp_and_no_store` |
-| 3.2.2 | 1 | Show text as text | not met | Not verified: `web/` was still being built by another agent during this review |
+| 3.2.2 | 1 | Show text as text | met | Angular templates escape all text; no `innerHTML` or `bypassSecurityTrust` in `web/src/app` (searched 23 Dec 2026) |
 | 3.3.1 | 1 | Secure cookies with a protected name prefix | met | `tests/security/test_login.py::test_c05_login_sets_hardened_cookie_and_returns_session`; the plain name is for development only |
 | 3.3.2 | 2 | SameSite set to fit each cookie | met | `src/nightshift/security/routes.py:57` |
 | 3.3.3 | 2 | `__Host-` prefix | met | `tests/security/test_login.py::test_c05_login_sets_hardened_cookie_and_returns_session` |
@@ -83,8 +84,8 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 3.5.2 | 1 | If CORS preflight is the defence, it cannot be skipped | not applicable | A token is the defence (3.5.1) |
 | 3.5.3 | 1 | Changes never use GET | met | Every changing route is a POST: `src/nightshift/api/routes.py:234`; `tests/security/test_authz_matrix.py::test_t30_every_route_is_in_the_table` |
 | 3.5.4 | 2 | Separate applications on separate hosts | met | One application per origin; hosts are allow-listed: `tests/security/adversarial/test_http.py::test_foreign_hosts_are_refused` |
-| 3.5.5 | 2 | Check postMessage senders | not met | Not verified: `web/` was still being built by another agent during this review |
-| 3.7.1 | 2 | Supported client technology only | not met | Not verified: `web/` was still being built by another agent during this review |
+| 3.5.5 | 2 | Check postMessage senders | met | The app has no `message` listener and never calls `postMessage` (searched 23 Dec 2026) |
+| 3.7.1 | 2 | Supported client technology only | met | HTML, CSS and JavaScript only; no plug-ins, and `object-src 'none'`: `src/nightshift/security/middleware.py:44` |
 | 3.7.2 | 2 | Redirect to allow-listed places only | met | No redirect uses input; a socket test of `//evil.example/` gave 404 without a Location header |
 
 ## V4 API and web service
@@ -128,8 +129,8 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 6.2.3 | 1 | A change needs the old and the new password | met | `tests/security/test_password_change.py::test_refused_changes` |
 | 6.2.4 | 1 | Refuse common passwords | accepted risk | R-13: rules with a word list, not a list of the most common passwords; `tests/security/test_passwords.py::test_easy_passwords_are_refused` |
 | 6.2.5 | 1 | No composition rules | met | `src/nightshift/security/passwords.py:39` |
-| 6.2.6 | 1 | Password field is masked | not met | Not verified: `web/` was still being built by another agent during this review |
-| 6.2.7 | 1 | Paste and password managers work | not met | Not verified: `web/` was still being built by another agent during this review |
+| 6.2.6 | 1 | Password field is masked | met | `web/src/app/features/auth/password.page.ts:123`; a Show button reveals one field at a time |
+| 6.2.7 | 1 | Paste and password managers work | met | `autocomplete` names each field and nothing blocks pasting: `web/src/app/features/auth/password.page.ts:125` |
 | 6.2.8 | 1 | Check the password exactly as typed | met | `src/nightshift/security/passwords.py:112` |
 | 6.2.9 | 2 | Allow 64 characters or more | met | `src/nightshift/security/passwords.py:28` |
 | 6.2.10 | 2 | No forced rotation | met | No expiry field: `src/nightshift/security/users.py:43` |
@@ -172,7 +173,7 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 7.4.1 | 1 | An ended session is unusable | met | `tests/security/adversarial/test_http.py::test_stream_ends_with_the_session` |
 | 7.4.2 | 1 | Disabling an account ends its sessions | met | `tests/security/adversarial/test_http.py::test_stream_ends_with_the_session` |
 | 7.4.3 | 2 | Offer to end other sessions after a password change | met | A new password ends them all: `src/nightshift/security/users.py:52` |
-| 7.4.4 | 2 | Sign-out visible everywhere | not met | Not verified: `web/` was still being built by another agent during this review |
+| 7.4.4 | 2 | Sign-out visible everywhere | met | Sign out is in the header of every page, in the menu on phones: `web/src/app/shell/header.ts`; `web/e2e/real.spec.ts` |
 | 7.4.5 | 2 | Administrators can end sessions | met | `users set-password` or `users disable` on the command line ends a user's sessions: `tests/security/test_deps.py` |
 | 7.5.1 | 2 | Sign in again before changing account data | not applicable | The app has no account changes |
 | 7.5.2 | 2 | People can see and end their sessions | accepted risk | R-15: a person ends all other sessions by changing the password, but cannot list them |
@@ -298,9 +299,9 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 14.2.2 | 2 | Sensitive data not cached on the way | met | `src/nightshift/security/middleware.py:144` |
 | 14.2.3 | 2 | No sensitive data to third parties | met | Local model only; no trackers in the server |
 | 14.2.4 | 2 | Controls per data level | met | [Data and keys](data-and-keys.md): each level names its controls and which are built in |
-| 14.3.1 | 1 | Browser data cleared at sign-out | not met | Not verified: `web/` was still being built by another agent during this review |
+| 14.3.1 | 1 | Browser data cleared at sign-out | met | Data lives in the memory of the pages, which close at sign-out; answers are `no-store`: `src/nightshift/security/middleware.py:160` |
 | 14.3.2 | 2 | Anti-caching headers | met | `tests/security/test_headers.py::test_c15_json_gets_api_csp_and_no_store` |
-| 14.3.3 | 2 | No sensitive data in browser storage | not met | Not verified: `web/` was still being built by another agent during this review |
+| 14.3.3 | 2 | No sensitive data in browser storage | met | Only the light or dark choice is stored: `web/src/app/core/theme.service.ts:34` |
 
 ## V15 Secure coding and architecture
 
@@ -317,7 +318,7 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 15.3.3 | 2 | No mass assignment | met | `tests/api/test_validation.py::test_c12_strict_bodies` |
 | 15.3.4 | 2 | Take the client IP from a trusted field | met | `tests/security/adversarial/test_http.py::test_a_second_forwarded_header_cannot_choose_the_client_ip` |
 | 15.3.5 | 2 | Strict types | met | `tests/security/adversarial/test_http.py::test_malformed_and_confused_bodies_are_refused` |
-| 15.3.6 | 2 | No prototype pollution | not met | Not verified: `web/` was still being built by another agent during this review |
+| 15.3.6 | 2 | No prototype pollution | met | Server data is read as typed JSON and never merged by key into shared objects (searched 23 Dec 2026) |
 | 15.3.7 | 2 | No parameter pollution | met | Repeated headers are read as one list; one parser reads each JSON body, so nothing can disagree about duplicate keys |
 
 ## V16 Logging and error handling

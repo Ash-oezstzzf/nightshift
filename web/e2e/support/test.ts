@@ -130,14 +130,17 @@ async function watchShifts(context: BrowserContext): Promise<void> {
   });
 }
 
+/** A role, or the approver whose password is temporary. */
+export type User = Role | 'nia';
+
 export interface App {
   page: Page;
   mock: Mock;
   gate: Gate;
   /** Signs in through the API, so that a test can start on the page it is about. */
-  signIn(role: Role): Promise<void>;
+  signIn(user: User): Promise<void>;
   /** Signs in, opens the address and waits for the page to be complete. */
-  open(path: string, role?: Role): Promise<void>;
+  open(path: string, user?: User): Promise<void>;
 }
 
 export async function loaded(page: Page): Promise<void> {
@@ -185,11 +188,12 @@ export const test = base.extend<
     },
     { auto: true },
   ],
-  baseURL: async ({ mockServer }, use) => use(mockServer.url),
+  // Through `mock`, so that every test starts from a reset one, also those that never touch it.
+  baseURL: async ({ mock }, use) => use(mock.url),
   app: async ({ page, mock, gate }, use) => {
-    const signIn = async (role: Role): Promise<void> => {
+    const signIn = async (user: User): Promise<void> => {
       const answer = await page.request.post('/api/v1/auth/login', {
-        data: { username: role, password: PASSWORD },
+        data: { username: user, password: PASSWORD },
       });
       expect(answer.ok()).toBe(true);
     };
@@ -198,8 +202,8 @@ export const test = base.extend<
       mock,
       gate,
       signIn,
-      open: async (path, role) => {
-        if (role) await signIn(role);
+      open: async (path, user) => {
+        if (user) await signIn(user);
         await page.goto(path);
         await loaded(page);
       },

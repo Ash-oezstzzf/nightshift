@@ -4,6 +4,8 @@ import { EmptyState } from '../../shared/empty-state';
 import { ErrorPanel } from '../../shared/error-panel';
 import { Icon, type IconName } from '../../shared/icon';
 import type { Tone } from '../../shared/labels';
+import { ScrollRegion } from '../../shared/scroll-region';
+import { BlockedReason } from './blocked-reason';
 import { ShopStore } from './shop-store';
 import { formatMoment } from './words';
 
@@ -15,24 +17,21 @@ const OUTCOMES: Readonly<
   denied: { label: 'Denied', icon: 'warn', tone: 'warn' },
 };
 
-/** Who did what, newest first. Only approvers can read it; the server checks that too. */
+/** Who did what, newest first. Only approvers can read it, so for others it is not even requested. */
 @Component({
   selector: 'app-audit-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmptyState, ErrorPanel, Icon],
+  imports: [BlockedReason, EmptyState, ErrorPanel, Icon, ScrollRegion],
   template: `
     <section class="panel" aria-labelledby="audit-title">
       <h2 class="panel__title" id="audit-title">Audit log</h2>
-      @if (store.audit.value(); as entries) {
+      @if (!store.canAudit()) {
+        <app-blocked-reason text="Only approvers can read the audit log." />
+      } @else if (store.audit.value(); as entries) {
         @if (entries.length === 0) {
           <app-empty-state><p>Nothing is recorded yet.</p></app-empty-state>
         } @else {
-          <div
-            class="table-scroll audit"
-            role="region"
-            tabindex="0"
-            aria-label="Audit log entries, newest first"
-          >
+          <app-scroll-region class="audit" label="Audit log entries, newest first">
             <table class="table">
               <thead>
                 <tr>
@@ -50,8 +49,8 @@ const OUTCOMES: Readonly<
                       <time [attr.datetime]="entry.at">{{ moment(entry.at) }}</time>
                     </td>
                     <td class="audit__who">{{ entry.actor }} ({{ entry.role }})</td>
-                    <td class="mono">{{ entry.action }}</td>
-                    <td class="mono">
+                    <td class="audit__text mono">{{ entry.action }}</td>
+                    <td class="audit__text mono">
                       @if (entry.target) {
                         {{ entry.target }}
                       } @else {
@@ -68,7 +67,7 @@ const OUTCOMES: Readonly<
                 }
               </tbody>
             </table>
-          </div>
+          </app-scroll-region>
         }
       } @else if (store.audit.problem(); as problem) {
         <app-error-panel [problem]="problem" (retry)="store.audit.load()" />

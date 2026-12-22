@@ -34,6 +34,7 @@ export const STREAM_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000, 1
 const FINAL_CODES: readonly ProblemCode[] = [
   'unauthenticated',
   'forbidden',
+  'password_change_required',
   'not_found',
   'validation_error',
 ];

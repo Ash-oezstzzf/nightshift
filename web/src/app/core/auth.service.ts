@@ -5,6 +5,8 @@ import type { Role, SessionInfo } from './api-types';
 const RANK: Readonly<Record<Role, number>> = { viewer: 0, operator: 1, approver: 2 };
 
 export const SESSION_ENDED = 'Your session ended. Sign in again.';
+/** The page that changes the password. */
+export const PASSWORD_URL = '/password';
 
 /**
  * Who is signed in. The session itself is an HttpOnly cookie the page can't read; the CSRF token is
@@ -22,6 +24,8 @@ export class AuthService {
   readonly session = this.current.asReadonly();
   readonly user = computed(() => this.current()?.user ?? null);
   readonly role = computed(() => this.current()?.user.role ?? null);
+  /** Signed in with a temporary password: Live pages wait until the person has chosen their own. */
+  readonly mustChangePassword = computed(() => this.current()?.must_change_password ?? false);
   /** A message for the sign-in page, for example that the session ended. */
   readonly notice = this.noticeText.asReadonly();
 
@@ -58,6 +62,22 @@ export class AuthService {
     return session;
   }
 
+  /** Replaces the password. The server ends every session and answers with a new one for this browser. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    this.start(
+      await this.api.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      }),
+    );
+  }
+
+  /** Called when the server answers that the password is temporary. */
+  requirePasswordChange(returnUrl: string): void {
+    this.current.update((session) => session && { ...session, must_change_password: true });
+    this.keepReturnUrl(returnUrl);
+  }
+
   /**
    * Ends the session on the server first. If that fails, the person is still signed in and is told so,
    * except when the session was already gone.
@@ -79,7 +99,7 @@ export class AuthService {
     this.current.set(null);
     this.knownSignedOut = true;
     this.noticeText.set(SESSION_ENDED);
-    this.returnUrl = returnUrl;
+    if (returnUrl !== PASSWORD_URL) this.returnUrl = returnUrl;
   }
 
   /** Remembers where to go after signing in. In memory, so a link can never set it. */
@@ -87,7 +107,12 @@ export class AuthService {
     this.returnUrl = url;
   }
 
-  /** The page to open after signing in (once), or the dashboard. */
+  /** The page to open after choosing a password. Looking around meanwhile does not change it. */
+  keepReturnUrl(url: string): void {
+    if (url !== PASSWORD_URL) this.returnUrl ??= url;
+  }
+
+  /** The page to open after signing in or choosing a password (once), or the dashboard. */
   takeReturnUrl(): string {
     const url = this.returnUrl ?? '/';
     this.returnUrl = null;

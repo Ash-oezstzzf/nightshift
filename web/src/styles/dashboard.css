@@ -354,12 +354,19 @@ app-blocked-reason {
 
 /* ---- Incidents ---- */
 
-.scroll-list {
-  max-height: 28rem; /* ends in the middle of a row, which shows that there is more */
+/* As wide as the panel, so that the scroll bar stands at its edge. */
+.incident-scroll {
   margin-inline: calc(-1 * var(--space-4));
+}
+
+.incident-scroll > .scroll-region__box {
+  max-height: 28rem; /* ends in the middle of a row, which shows that there is more */
   padding-inline: var(--space-4);
-  overflow-y: auto;
   scroll-padding-block: var(--space-3);
+}
+
+.incident-scroll > .scroll-region__box:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
 }
 
 .incident-row {
@@ -451,9 +458,8 @@ app-blocked-reason {
 
 /* ---- Audit log ---- */
 
-.audit {
+.audit > .scroll-region__box {
   max-height: 24rem;
-  overflow-y: auto;
 }
 
 .audit thead th {
@@ -464,6 +470,12 @@ app-blocked-reason {
 .audit__time,
 .audit__who {
   white-space: nowrap;
+}
+
+/* Wraps before the table gets wider than its panel. */
+.audit__text {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
 }
 
 .audit__none {
@@ -518,7 +530,7 @@ app-blocked-reason {
     padding-block: var(--space-2);
   }
 
-  .scroll-list {
+  .incident-scroll > .scroll-region__box {
     max-height: 25rem;
   }
 

@@ -78,7 +78,9 @@ export class StatusBanners {
     if (this.mode.isReplay()) return null;
     if (this.connection.offline()) return 'offline';
     if (this.connection.notReady()) return 'not-ready';
-    return this.connection.modelMissing() && this.auth.session() ? 'model-missing' : null;
+    // Not before a temporary password is replaced: until then nobody can investigate anyway.
+    const signedIn = this.auth.session() !== null && !this.auth.mustChangePassword();
+    return this.connection.modelMissing() && signedIn ? 'model-missing' : null;
   });
   protected readonly retryLabel = computed(() =>
     this.connection.checking() ? 'Checking...' : 'Try again',

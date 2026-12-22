@@ -9,7 +9,8 @@
 //   MOCK_SPEED   how many times faster than recorded events arrive, default 5; "instant" for no delays
 //
 // Sign in as vera (viewer), omar (operator) or ash (approver) with the password below. The role names
-// work as user names too. POST /__mock/state changes state, outcome and speed while it runs:
+// work as user names too. nia (approver) has the same password as a temporary one, so she has to choose
+// her own first. A reset brings the first passwords back. POST /__mock/state changes state, outcome and speed while it runs:
 //   {"state": "busy", "outcome": "injection", "speed": "instant", "reset": true}
 // For tests: "hold": "step.finished#3" stops new investigations after their third finished step (also
 // "approval.decided", "fix.applied" ...), "resume": true lets them go on, and "drop": true cuts every open
@@ -27,6 +28,8 @@ const PORT = Number(process.env.MOCK_PORT ?? 4310);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = resolve(ROOT, process.env.MOCK_DIST ?? 'dist/nightshift-web/browser');
 const PASSWORD = 'mock-password-123'; // for this mock only
+const PASSWORD_CHANGES = 5; // in five minutes, as on the server
+const PASSWORD_WINDOW_MS = 300_000;
 const COOKIE = 'ns_session';
 const MAX_BODY = 16_384;
 const KEEP_ALIVE_MS = 15_000;
@@ -42,18 +45,15 @@ const STATES = {
   busy: 'an investigation is running; starting one or changing the shop answers 409',
   'rate-limited': 'every signed-in request answers 429',
   'session-expired': 'every signed-in request answers 401',
+  'temporary-password':
+    'every password is temporary; signed-in requests answer 403 until it is changed',
   'stale-proposal': 'approve and reject answer 409 stale_proposal',
   'server-error': 'every signed-in request answers 500',
   slow: 'every API answer takes 3 seconds',
 };
 
 const RANK = { viewer: 0, operator: 1, approver: 2 };
-const ROLE_OF = Object.fromEntries(
-  Object.keys(RANK).flatMap((role) => [
-    [role, role],
-    [fx.USERNAMES[role], role],
-  ]),
-);
+const TEMPORARY_USER = 'nia';
 
 // ---- State -----------------------------------------------------------------------------------------
 
@@ -68,10 +68,33 @@ let extraTicks;
 let pendingFault = false;
 /** @type {Map<string, Incident>} */
 let incidents;
-/** Session ID to { role, csrf }. */
+/** User name to { username, role, password, temporary, changes }. */
+let accounts;
+/** Session ID to { username, role, csrf }. */
 const sessions = new Map();
 /** Open event streams, to cut them when the state becomes "offline". */
 const streams = new Set();
+
+function firstAccounts() {
+  const account = (username, role, temporary) => [
+    username,
+    { username, role, password: PASSWORD, temporary, changes: [] },
+  ];
+  return new Map([
+    ...Object.keys(RANK).map((role) => account(fx.USERNAMES[role], role, false)),
+    account(TEMPORARY_USER, 'approver', true),
+  ]);
+}
+
+/** By user name or by role. */
+const findAccount = (name) =>
+  accounts.get(Object.hasOwn(fx.USERNAMES, name) ? fx.USERNAMES[name] : name);
+
+const sessionInfo = ({ username, role, csrf }) => ({
+  user: { username, role },
+  csrf_token: csrf,
+  must_change_password: accounts.get(username).temporary,
+});
 
 function parseSpeed(value) {
   if (value === 'instant') return Infinity;
@@ -200,6 +223,7 @@ function setState(next) {
   extraTicks = 0;
   pendingFault = false;
   if (next === 'offline') streams.forEach((res) => res.destroy());
+  if (next === 'temporary-password') accounts.forEach((account) => (account.temporary = true));
   if (next === 'empty') {
     incidents.forEach((incident) => incident.stop());
     incidents = new Map();
@@ -210,6 +234,7 @@ function reset() {
   incidents?.forEach((incident) => incident.stop());
   incidents = pastIncidents();
   sessions.clear();
+  accounts = firstAccounts();
   outcome = process.env.MOCK_OUTCOME ?? 'resolved';
   speed = parseSpeed(process.env.MOCK_SPEED ?? '5') ?? 5;
   hold = null;
@@ -297,7 +322,7 @@ async function readJson(req) {
   } catch {
     // Answered below.
   }
-  throw new Refusal('validation_error', { fields: { body: 'Not valid JSON.' } });
+  throw new Refusal('validation_error', { fields: { body: 'Invalid JSON.' } });
 }
 
 function sessionId(req) {
@@ -305,8 +330,11 @@ function sessionId(req) {
   return match?.[1] ?? '';
 }
 
-/** The checks every signed-in route makes, in the server's order. */
-function authorize(req, needed) {
+/**
+ * The checks every signed-in route makes, in the server's order. The routes that also work with a temporary
+ * password (signing out and changing it) name no role.
+ */
+function authorize(req, needed = null) {
   if (state === 'session-expired') {
     sessions.clear();
     throw new Refusal('unauthenticated');
@@ -316,6 +344,10 @@ function authorize(req, needed) {
   if (state === 'rate-limited')
     throw new Refusal('rate_limited', { headers: { 'Retry-After': '30' } });
   if (state === 'server-error') throw new Refusal('internal');
+  if (needed && accounts.get(session.username).temporary) {
+    throw new Refusal('password_change_required');
+  }
+  if (needed && RANK[session.role] < RANK[needed]) throw new Refusal('forbidden');
   if (req.method === 'POST') {
     const origin = req.headers.origin;
     if (
@@ -325,39 +357,67 @@ function authorize(req, needed) {
       throw new Refusal('csrf_failed');
     }
   }
-  if (RANK[session.role] < RANK[needed]) throw new Refusal('forbidden');
   return session;
+}
+
+function startSession(res, { username, role }) {
+  const id = randomBytes(32).toString('base64url');
+  const session = { username, role, csrf: randomBytes(24).toString('base64url') };
+  sessions.set(id, session);
+  send(res, 200, sessionInfo(session), {
+    'Set-Cookie': `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Strict`,
+  });
+}
+
+/** What the server says about a new password, with a short list of its common words. */
+function passwordProblem(password, username) {
+  const length = [...password].length;
+  if (length < 12 || length > 128) return 'Passwords must be 12 to 128 characters.';
+  const lowered = password.toLowerCase();
+  if (new Set(lowered).size < 5) return 'This password repeats too few characters.';
+  const words = [username, 'password', 'nightshift', 'letmein', 'welcome', 'qwerty', 'summer'];
+  const own = words.reduce((text, word) => text.replaceAll(word, ' '), lowered);
+  return (own.match(/\p{L}/gu) ?? []).length < 4
+    ? 'This password is a common word or number and too easy to guess.'
+    : null;
 }
 
 function invalid(fields) {
   throw new Refusal('validation_error', { fields });
 }
 
+/** The shape of a request. The server names these fields by their place: "body.note". */
+function invalidBody(fields) {
+  invalid(Object.fromEntries(Object.entries(fields).map(([key, why]) => [`body.${key}`, why])));
+}
+
 function onlyKeys(body, allowed) {
   const extra = Object.keys(body).filter((key) => !allowed.includes(key));
-  if (extra.length > 0) invalid(Object.fromEntries(extra.map((key) => [key, 'Unknown field.'])));
+  if (extra.length > 0)
+    invalidBody(Object.fromEntries(extra.map((key) => [key, 'Unknown field.'])));
 }
 
 function checkFault(body) {
   onlyKeys(body, ['type', 'target', 'params', 'delay_ticks']);
   const type = fx.FAULT_TYPES.find((t) => t.type === body.type);
-  if (!type) invalid({ type: 'Pick one of the listed values.' });
+  if (!type) invalidBody({ type: 'Not an allowed value.' });
+  const delay = body.delay_ticks ?? 0;
+  if (!Number.isInteger(delay)) invalidBody({ delay_ticks: 'Must be an integer.' });
+  if (delay < 0) invalidBody({ delay_ticks: 'Too small.' });
+  if (delay > 120) invalidBody({ delay_ticks: 'Too large.' });
   const fields = {};
   if (!type.targets.includes(body.target))
     fields.target = 'Not a valid target for this fault type.';
-  const delay = body.delay_ticks ?? 0;
-  if (!Number.isInteger(delay) || delay < 0 || delay > 120) {
-    fields.delay_ticks = 'Must be a whole number from 0 to 120.';
-  }
   for (const [name, value] of Object.entries(body.params ?? {})) {
     const def = type.params.find((p) => p.name === name);
-    if (!def) fields[`params.${name}`] = 'Not a parameter of this fault type.';
+    if (!def) fields[`params.${name}`] = 'Unknown field.';
     else if (def.type === 'number') {
       if (typeof value !== 'number' || value < def.min || value > def.max) {
         fields[`params.${name}`] = `Must be a number from ${def.min} to ${def.max}.`;
       }
     } else if (def.type === 'flag') {
-      if (!def.options.includes(value)) fields[`params.${name}`] = 'Pick one of the listed values.';
+      if (!def.options.includes(value))
+        fields[`params.${name}`] = 'Must be a feature flag of the target service.';
     } else if (!/^v\d+\.\d+\.\d+$/.test(value)) {
       fields[`params.${name}`] = 'Must look like v1.2.3.';
     }
@@ -370,17 +430,18 @@ function refuseWhileBusy() {
 }
 
 function incidentOr404(id) {
+  if (!/^inc-[0-9a-f]{12}$/.test(id)) invalid({ 'path.incident_id': 'Invalid format.' });
   const incident = incidents.get(id);
-  if (!incident) throw new Refusal('not_found');
+  if (!incident) throw new Refusal('not_found', { message: 'No incident with that ID.' });
   return incident;
 }
 
 function decide(incident, session, body, decision) {
   onlyKeys(body, ['proposal_sha256', 'note']);
   if (!/^[0-9a-f]{64}$/.test(body.proposal_sha256 ?? ''))
-    invalid({ proposal_sha256: 'Not a valid hash.' });
+    invalidBody({ proposal_sha256: 'Invalid format.' });
   if (body.note !== undefined && (typeof body.note !== 'string' || body.note.length > 500)) {
-    invalid({ note: 'At most 500 characters.' });
+    invalidBody({ note: 'Too long.' });
   }
   const before = incident.record;
   if (before.status !== 'awaiting_approval') throw new Refusal('wrong_state');
@@ -449,24 +510,52 @@ const routes = {
     const body = await readJson(req);
     if (state === 'rate-limited')
       throw new Refusal('rate_limited', { headers: { 'Retry-After': '30' } });
-    const role = Object.hasOwn(ROLE_OF, body.username) ? ROLE_OF[body.username] : undefined;
-    if (!role || body.password !== PASSWORD) {
-      throw new Refusal('unauthenticated', { message: 'The username or password is not right.' });
+    if (!/^[a-z0-9._-]{1,64}$/.test(body.username ?? '')) {
+      invalidBody({ username: 'Invalid format.' });
+    }
+    const account = findAccount(body.username);
+    if (!account || body.password !== account.password) {
+      throw new Refusal('unauthenticated', {
+        message: 'Sign-in failed. Check your username and password.',
+      });
     }
     if (state === 'session-expired') setState('alerting'); // signing in again helps
-    const id = randomBytes(32).toString('base64url');
-    const session = { ...fx.sessionFor(role), csrf_token: randomBytes(24).toString('base64url') };
-    sessions.set(id, {
-      role,
-      username: session.user.username,
-      csrf: session.csrf_token,
-      info: session,
-    });
-    send(res, 200, session, { 'Set-Cookie': `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Strict` });
+    startSession(res, account);
+  },
+
+  'POST /auth/password': async (req, res) => {
+    const { username } = authorize(req);
+    const account = accounts.get(username);
+    const now = Date.now();
+    account.changes = account.changes.filter((at) => now - at < PASSWORD_WINDOW_MS);
+    if (account.changes.length >= PASSWORD_CHANGES) {
+      const wait = Math.ceil((account.changes[0] + PASSWORD_WINDOW_MS - now) / 1000);
+      throw new Refusal('rate_limited', { headers: { 'Retry-After': String(wait) } });
+    }
+    account.changes.push(now);
+    const body = await readJson(req);
+    onlyKeys(body, ['current_password', 'new_password']);
+    for (const name of ['current_password', 'new_password']) {
+      if (typeof body[name] !== 'string') invalidBody({ [name]: 'Field required.' });
+      if (body[name] === '') invalidBody({ [name]: 'Too short.' });
+      if ([...body[name]].length > 128) invalidBody({ [name]: 'Too long.' });
+    }
+    if (body.current_password !== account.password) {
+      invalid({ current_password: 'This is not your current password.' });
+    }
+    const why =
+      body.new_password === body.current_password
+        ? 'Choose a password that differs from the current one.'
+        : passwordProblem(body.new_password, username);
+    if (why) invalid({ new_password: why });
+    account.password = body.new_password;
+    account.temporary = false;
+    for (const [id, session] of sessions) if (session.username === username) sessions.delete(id);
+    startSession(res, account);
   },
 
   'POST /auth/logout': (req, res) => {
-    authorize(req, 'viewer');
+    authorize(req);
     sessions.delete(sessionId(req));
     send(res, 204, undefined, {
       'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`,
@@ -475,7 +564,7 @@ const routes = {
 
   'GET /auth/session': (req, res) => {
     if (state === 'session-expired') sessions.clear();
-    send(res, 200, sessions.has(sessionId(req)) ? authorize(req, 'viewer').info : null);
+    send(res, 200, sessions.has(sessionId(req)) ? sessionInfo(authorize(req)) : null);
   },
 
   'GET /scenarios': (req, res) => {
@@ -521,7 +610,7 @@ const routes = {
     const body = await readJson(req);
     onlyKeys(body, ['ticks']);
     if (!Number.isInteger(body.ticks) || body.ticks < 1 || body.ticks > 60) {
-      invalid({ ticks: 'Must be a whole number from 1 to 60.' });
+      invalidBody({ ticks: body.ticks < 1 ? 'Too small.' : 'Too large.' });
     }
     refuseWhileBusy();
     extraTicks += body.ticks;
@@ -593,7 +682,10 @@ const routes = {
 
   'GET /audit': (req, res) => {
     authorize(req, 'approver');
-    send(res, 200, fx.AUDIT_ENTRIES);
+    const limit = Number(new URL(req.url, `http://${HOST}`).searchParams.get('limit') ?? 100);
+    if (!(limit >= 1)) invalid({ 'query.limit': 'Too small.' });
+    if (limit > 500) invalid({ 'query.limit': 'Too large.' });
+    send(res, 200, fx.AUDIT_ENTRIES.slice(0, limit));
   },
 };
 
@@ -613,7 +705,7 @@ async function handleApi(req, res, path) {
   }
   if (state === 'slow') await new Promise((done) => setTimeout(done, 3_000));
   const found = match(req.method, path);
-  if (!found) throw new Refusal('not_found', { message: 'Nothing is at this address.' });
+  if (!found) throw new Refusal('not_found');
   await found[0](req, res, found[1]);
 }
 

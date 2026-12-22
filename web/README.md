@@ -14,12 +14,13 @@ and `../SPEC.md` sections 10 to 12 are the API, replay and security contracts.
 | `npm run test:ci`                      | Unit tests once, with coverage (at least 80% of statements)                                     |
 | `npm run e2e`                          | Builds both apps, checks the types of the tests and runs all Playwright tests                   |
 | `npm run e2e:pages`                    | Only the tests of the recorded-runs build                                                       |
+| `npm run e2e:real`                     | Builds the app and runs a short test against the real server, without a model                   |
 | `npm run screenshots`                  | Every view and state at 360, 768, 1280 and 1920 px in both themes, into `screenshots/`          |
 | `npm run lint`, `npm run format:check` | ESLint and Prettier                                                                             |
 | `npm run replays:sample`               | Writes the sample recordings in `public/replays` from the fixtures                              |
 
 `npm run mock` needs a build first. Its states, sign-in names and settings are described at the top of
-`scripts/mock-api.mjs`.
+`scripts/mock-api.mjs`; one of its users, `nia`, has a temporary password.
 
 ## Browser tests
 
@@ -34,6 +35,11 @@ are in `test-results`.
   shift and axe on each of them, and the screenshots use the same list: add a new state there
 - `POST /__mock/state` stops a run at an event (`hold: "step.finished#3"`), lets it go on (`resume`) and
   cuts the open streams (`drop`)
+
+`npm run e2e:real` starts `python -m nightshift.api` in development mode on a free port from 8200 to 8299,
+with throwaway users and its files in a temporary folder, which it removes at the end. It needs a Python that
+has the project installed: the one in `NIGHTSHIFT_PYTHON`, else `../.venv`, else `python`. No model is needed
+or used. It is not part of `npm run e2e`.
 
 ## Where things are
 

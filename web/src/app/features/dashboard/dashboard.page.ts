@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import type { ProblemCode } from '../../core/api-problem';
 import { ConnectionService } from '../../core/connection.service';
 import { EmptyState } from '../../shared/empty-state';
 import { ErrorPanel } from '../../shared/error-panel';
@@ -12,6 +13,9 @@ import { ServiceMap } from './service-map';
 import { ShopControls } from './shop-controls';
 import { ShopStore } from './shop-store';
 import { alertCount, healthSummary } from './words';
+
+/** After these answers another page opens. */
+const LEAVING: readonly ProblemCode[] = ['unauthenticated', 'password_change_required'];
 
 /** The shop: what runs, what fires, what was investigated, and the controls to break it. */
 @Component({
@@ -55,9 +59,7 @@ import { alertCount, healthSummary } from './words';
           <app-service-map class="shop__map" [shop]="shop" />
           <div class="shop__side">
             <app-alerts-panel />
-            @if (store.canOperate()) {
-              <app-report-panel />
-            }
+            <app-report-panel />
             <app-incidents-panel />
             <app-shop-controls />
           </div>
@@ -70,9 +72,7 @@ import { alertCount, healthSummary } from './words';
                 <app-empty-state><p>Nothing was changed recently.</p></app-empty-state>
               }
             </section>
-            @if (store.canAudit()) {
-              <app-audit-panel />
-            }
+            <app-audit-panel />
           </div>
         </div>
       } @else if (connection.offline()) {
@@ -88,12 +88,12 @@ export class DashboardPage {
 
   /**
    * Offline has its own banner above the page, with the same way to try again. Without a session the
-   * sign-in page is about to open and says so. And while the page loads, a panel would push it down.
+   * sign-in page is about to open and says so, and so does the page for a temporary password. And while the page loads, a panel would push it down.
    */
   protected readonly problem = computed(() => {
     const problem = this.store.shop.problem();
-    if (!this.store.ready() || problem?.code === 'unauthenticated') return null;
-    return problem?.code === 'offline' && this.connection.offline() ? null : problem;
+    if (!problem || !this.store.ready() || LEAVING.includes(problem.code)) return null;
+    return problem.code === 'offline' && this.connection.offline() ? null : problem;
   });
   protected readonly hasAlerts = computed(
     () => this.store.ready() && (this.store.shop.value()?.alerts.length ?? 0) > 0,

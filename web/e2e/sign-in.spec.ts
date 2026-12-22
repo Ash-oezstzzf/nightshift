@@ -26,7 +26,9 @@ test('says that a wrong password is wrong, without saying which part', async ({ 
   gate.expectFailure(/auth\/login$/, 401);
   await page.goto('/sign-in');
   await fill(page, 'ash', 'not-the-password');
-  await expect(page.getByRole('alert')).toHaveText('The username or password is not right.');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Sign-in failed. Check your username and password.',
+  );
   const password = page.getByLabel('Password', { exact: true });
   await expect(password).toBeFocused();
   await expect(password).toHaveAttribute('aria-invalid', 'true');

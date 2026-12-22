@@ -108,6 +108,19 @@ describe('ApiClient', () => {
     });
   });
 
+  it('names a field without its place in the request, the way the forms know it', async () => {
+    const answer = failure(api.startIncident({ note: 'x' }));
+    const fields = { 'body.note': 'Too long.', 'params.version': 'Must look like v1.2.3.' };
+    http.expectOne('/api/v1/incidents').flush(errorEnvelope('validation_error', { fields }), {
+      status: 422,
+      statusText: 'Unprocessable',
+    });
+    expect((await answer).fields).toEqual({
+      note: 'Too long.',
+      'params.version': 'Must look like v1.2.3.',
+    });
+  });
+
   it('keeps Retry-After of a rate limit', async () => {
     const answer = failure(api.state());
     http.expectOne('/api/v1/state').flush(errorEnvelope('rate_limited'), {
