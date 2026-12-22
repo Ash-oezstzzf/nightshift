@@ -2,7 +2,7 @@
 # Base images are pinned by digest (Dependabot proposes updates).
 
 # 1. Web app ---------------------------------------------------------------------------------------
-FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS web
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS web
 ENV NG_CLI_ANALYTICS=false
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
