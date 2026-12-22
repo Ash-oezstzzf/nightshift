@@ -1,5 +1,4 @@
-"""Runbooks and past incidents: content, loading from fixed folders only (C-19), BM25 search and
-the hybrid mode with a mocked Ollama (no network)."""
+"""Runbooks and past incidents: content, loading from fixed folders only (C-19), and BM25 search."""
 
 from __future__ import annotations
 
@@ -9,13 +8,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pydantic import ValidationError
 
 from nightshift import config
 from nightshift import contracts as c
-from nightshift.config import Settings
 from nightshift.sim import Simulator
 from nightshift.tools import (
     ToolRegistry,
@@ -23,21 +20,18 @@ from nightshift.tools import (
     load_runbooks,
     parse_past_incidents,
     parse_runbook,
-    retrieval,
 )
 from nightshift.tools.knowledge import MAX_RUNBOOK_BYTES, slugify
-from nightshift.tools.retrieval import FALLBACK_NOTE, Retriever, tokenize
+from nightshift.tools.retrieval import Retriever, tokenize
 
 
 @pytest.fixture(autouse=True)
 def fresh_caches() -> Iterator[None]:
     load_runbooks.cache_clear()
     load_past_incidents.cache_clear()
-    retrieval.clear_embedding_cache()
     yield
     load_runbooks.cache_clear()
     load_past_incidents.cache_clear()
-    retrieval.clear_embedding_cache()
 
 
 @pytest.fixture
@@ -201,112 +195,3 @@ def test_search_with_no_hits_or_no_knowledge(reg: ToolRegistry) -> None:
     assert empty.call("search_past_incidents", {"query": "redis"})["note"] == "no past incidents are available"
     assert Retriever([]).search("redis", 3) == ([], None)
     assert Retriever(["a b"]).bm25("!!!") == []
-
-
-# --- hybrid retrieval with a mocked Ollama --------------------------------------------------------
-
-HYBRID = Settings(runbook_search="hybrid", ollama_url="http://127.0.0.1:11434")
-VOCAB = ("redis", "cache", "payment", "provider", "pool", "deploy", "flag", "queue")
-
-
-def fake_vector(text: str) -> list[float]:
-    words = tokenize(text)
-    return [float(words.count(v)) + 0.01 for v in VOCAB]
-
-
-def embed_handler(seen: list[dict[str, Any]]) -> Any:
-    def handle(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        seen.append({"url": str(request.url), "body": body})
-        return httpx.Response(200, json={"embeddings": [fake_vector(t) for t in body["input"]]})
-
-    return handle
-
-
-def hybrid_registry(handler: Any) -> ToolRegistry:
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    return ToolRegistry(Simulator(), settings=HYBRID, http_client=client)
-
-
-def test_hybrid_fuses_bm25_and_embeddings() -> None:
-    seen: list[dict[str, Any]] = []
-    reg = hybrid_registry(embed_handler(seen))
-    result = reg.call("search_runbooks", {"query": "redis cache down", "limit": 3})
-    assert result["note"] is None
-    assert result["items"][0]["runbook"] == "redis-outage"
-    assert seen[0]["url"] == "http://127.0.0.1:11434/api/embed"
-    assert seen[0]["body"]["model"] == "nomic-embed-text"
-    calls = len(seen)
-    reg.call("search_runbooks", {"query": "redis cache down", "limit": 3})
-    assert len(seen) == calls  # document and query vectors are cached in memory
-    inc = reg.call("search_past_incidents", {"query": "payment provider timeouts"})
-    assert inc["items"] and inc["note"] is None
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        httpx.ConnectError("refused"),
-        httpx.Response(500, json={"error": "boom"}),
-        httpx.Response(200, json={"embeddings": "nope"}),
-        httpx.Response(200, json={"embeddings": [[1.0]]}),
-        httpx.Response(200, text="not json"),
-        httpx.Response(200, json=["not", "an", "object"]),
-    ],
-)
-def test_hybrid_falls_back_to_bm25_with_a_note(answer: httpx.Response | Exception) -> None:
-    def handle(request: httpx.Request) -> httpx.Response:
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    reg = hybrid_registry(handle)
-    result = reg.call("search_runbooks", {"query": "redis connection refused"})
-    assert result["note"] == FALLBACK_NOTE
-    plain = ToolRegistry(Simulator()).call("search_runbooks", {"query": "redis connection refused"})
-    assert result["items"] == plain["items"]
-
-
-def test_hybrid_rejects_bad_vectors_and_mismatched_sizes() -> None:
-    def bad_vectors(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        return httpx.Response(200, json={"embeddings": [["x"] for _ in body["input"]]})
-
-    assert hybrid_registry(bad_vectors).call("search_runbooks", {"query": "redis"})["note"] == FALLBACK_NOTE
-    retrieval.clear_embedding_cache()
-    sizes = iter(range(1, 1000))
-
-    def ragged(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        return httpx.Response(200, json={"embeddings": [[1.0] * next(sizes) for _ in body["input"]]})
-
-    assert hybrid_registry(ragged).call("search_runbooks", {"query": "redis"})["note"] == FALLBACK_NOTE
-
-
-def test_hybrid_without_injected_client_uses_configured_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[dict[str, Any]] = []
-    transport = httpx.MockTransport(embed_handler(seen))
-    real_client = httpx.Client
-
-    def client_factory(**kwargs: Any) -> httpx.Client:
-        assert isinstance(kwargs["timeout"], httpx.Timeout)
-        return real_client(transport=transport, timeout=kwargs["timeout"])
-
-    monkeypatch.setattr(httpx, "Client", client_factory)
-    retriever = Retriever(["redis cache outage", "payment provider"], HYBRID)
-    hits, note = retriever.search("redis", 2)
-    assert note is None and hits[0].index == 0
-    assert seen and seen[0]["url"].startswith(HYBRID.ollama_url)
-
-
-def test_cosine_of_zero_vectors_is_zero() -> None:
-    assert retrieval._cosine([0.0, 0.0], [1.0, 2.0]) == 0.0
-
-
-@pytest.mark.live
-def test_live_hybrid_search_with_ollama() -> None:
-    """One real embedding round trip (opt in: NIGHTSHIFT_LIVE_TESTS=1; needs nomic-embed-text pulled)."""
-    reg = ToolRegistry(Simulator(), settings=Settings(runbook_search="hybrid"))
-    result = reg.call("search_runbooks", {"query": "redis connection refused"})
-    assert result["note"] is None
-    assert result["items"][0]["runbook"] == "redis-outage"

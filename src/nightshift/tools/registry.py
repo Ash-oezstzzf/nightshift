@@ -11,8 +11,6 @@ import threading
 from collections.abc import Callable, Sequence
 from typing import Any
 
-import httpx
-
 from nightshift import contracts as c
 from nightshift.config import Settings
 from nightshift.sim.faults import SimError
@@ -21,6 +19,7 @@ from nightshift.tools.args import MAX_QUERY_CHARS, Arg, check_args, input_schema
 from nightshift.tools.errors import ToolError
 from nightshift.tools.knowledge import PastIncident, RunbookSection, load_past_incidents, load_runbooks
 from nightshift.tools.retrieval import Retriever
+from nightshift.tools.semantic import Encoder
 
 RUNBOOK_TEXT_MAX = 600
 
@@ -98,11 +97,20 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Summaries are written by people and may be wrong."
     ),
     "search_past_incidents": (
-        "Keyword search over past incident postmortems. The same symptoms can have different causes, "
+        "Search over past incident postmortems. The same symptoms can have different causes, "
         "so confirm with this incident's own evidence."
     ),
-    "search_runbooks": "Keyword search over runbook sections (symptoms, checks, mitigation, follow-up).",
+    "search_runbooks": "Search over runbook sections (symptoms, checks, mitigation, follow-up).",
 }
+
+
+def runbook_texts(sections: Sequence[RunbookSection]) -> list[str]:
+    """What is searched for each runbook section."""
+    return [f"{s.title}. {s.heading}. {s.text}" for s in sections]
+
+
+def incident_texts(incidents: Sequence[PastIncident]) -> list[str]:
+    return [f"{i.title}. {' '.join(i.services)}. {i.summary} {i.resolution}" for i in incidents]
 
 
 class ToolRegistry:
@@ -115,20 +123,14 @@ class ToolRegistry:
         incidents: Sequence[PastIncident] | None = None,
         *,
         settings: Settings | None = None,
-        http_client: httpx.Client | None = None,
+        encoder: Encoder | None = None,
     ) -> None:
         self._sim = sim
         self._runbooks = tuple(load_runbooks() if runbooks is None else runbooks)
         self._incidents = tuple(load_past_incidents() if incidents is None else incidents)
         settings = settings or Settings()
-        self._runbook_index = Retriever(
-            [f"{r.title}. {r.heading}. {r.text}" for r in self._runbooks], settings, http_client
-        )
-        self._incident_index = Retriever(
-            [f"{i.title}. {' '.join(i.services)}. {i.summary} {i.resolution}" for i in self._incidents],
-            settings,
-            http_client,
-        )
+        self._runbook_index = Retriever(runbook_texts(self._runbooks), settings, encoder)
+        self._incident_index = Retriever(incident_texts(self._incidents), settings, encoder)
         self._lock = threading.Lock()
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "list_services": self._simple(tm.list_services),

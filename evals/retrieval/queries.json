@@ -1,0 +1,600 @@
+[
+ {
+  "id": "terms-01",
+  "split": "dev",
+  "style": "terms",
+  "query": "unhandled exception names the new release",
+  "runbooks": [
+   "bad-deploy"
+  ],
+  "incidents": [
+   "pm-001",
+   "pm-013",
+   "pm-014"
+  ]
+ },
+ {
+  "id": "terms-02",
+  "split": "dev",
+  "style": "terms",
+  "query": "TypeError in order total after deploy checkout",
+  "runbooks": [
+   "bad-deploy"
+  ],
+  "incidents": [
+   "pm-001"
+  ]
+ },
+ {
+  "id": "terms-03",
+  "split": "heldout",
+  "style": "terms",
+  "query": "worker exited with code 1 restarts orders-worker",
+  "runbooks": [
+   "crash-loops"
+  ],
+  "incidents": [
+   "pm-008"
+  ]
+ },
+ {
+  "id": "terms-04",
+  "split": "heldout",
+  "style": "terms",
+  "query": "queue backlog orders-worker not restarting",
+  "runbooks": [
+   "crash-loops",
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-009"
+  ]
+ },
+ {
+  "id": "terms-05",
+  "split": "dev",
+  "style": "terms",
+  "query": "timed out waiting for a database connection",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-006",
+   "pm-009",
+   "pm-015"
+  ]
+ },
+ {
+  "id": "terms-06",
+  "split": "dev",
+  "style": "terms",
+  "query": "pool_util climbing no deploy",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-006",
+   "pm-015"
+  ]
+ },
+ {
+  "id": "terms-07",
+  "split": "heldout",
+  "style": "terms",
+  "query": "seq scan slow query postgres",
+  "runbooks": [
+   "slow-queries"
+  ],
+  "incidents": [
+   "pm-004"
+  ]
+ },
+ {
+  "id": "terms-08",
+  "split": "heldout",
+  "style": "terms",
+  "query": "postgres p99 latency high catalog deploy",
+  "runbooks": [
+   "slow-queries"
+  ],
+  "incidents": [
+   "pm-004"
+  ]
+ },
+ {
+  "id": "terms-09",
+  "split": "dev",
+  "style": "terms",
+  "query": "redis connection refused",
+  "runbooks": [
+   "redis-outage"
+  ],
+  "incidents": [
+   "pm-005",
+   "pm-007"
+  ]
+ },
+ {
+  "id": "terms-10",
+  "split": "dev",
+  "style": "terms",
+  "query": "cache unavailable falling back to database",
+  "runbooks": [
+   "redis-outage"
+  ],
+  "incidents": [
+   "pm-005",
+   "pm-007"
+  ]
+ },
+ {
+  "id": "terms-11",
+  "split": "heldout",
+  "style": "terms",
+  "query": "429 rate limit exceeded gateway route",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-011",
+   "pm-012"
+  ]
+ },
+ {
+  "id": "terms-12",
+  "split": "heldout",
+  "style": "terms",
+  "query": "traffic four times normal scale replicas",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-011",
+   "pm-012"
+  ]
+ },
+ {
+  "id": "terms-13",
+  "split": "dev",
+  "style": "terms",
+  "query": "payment provider timeout after 5000ms",
+  "runbooks": [
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-003"
+  ]
+ },
+ {
+  "id": "terms-14",
+  "split": "dev",
+  "style": "terms",
+  "query": "payments p99 near 5000 ms checkout errors",
+  "runbooks": [
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-003"
+  ]
+ },
+ {
+  "id": "terms-15",
+  "split": "heldout",
+  "style": "terms",
+  "query": "new_pricing_engine code path failed",
+  "runbooks": [
+   "feature-flags"
+  ],
+  "incidents": [
+   "pm-010"
+  ]
+ },
+ {
+  "id": "terms-16",
+  "split": "heldout",
+  "style": "terms",
+  "query": "error rate jumped after flag flip",
+  "runbooks": [
+   "feature-flags"
+  ],
+  "incidents": [
+   "pm-010"
+  ]
+ },
+ {
+  "id": "words-01",
+  "split": "dev",
+  "style": "words",
+  "query": "people cannot log in since this morning's release",
+  "runbooks": [
+   "bad-deploy"
+  ],
+  "incidents": [
+   "pm-013"
+  ]
+ },
+ {
+  "id": "words-02",
+  "split": "dev",
+  "style": "words",
+  "query": "customers see an error page when they place an order right after we shipped a new version",
+  "runbooks": [
+   "bad-deploy"
+  ],
+  "incidents": [
+   "pm-001"
+  ]
+ },
+ {
+  "id": "words-03",
+  "split": "heldout",
+  "style": "words",
+  "query": "orders are accepted but nobody is packing them, the program that handles them keeps dying",
+  "runbooks": [
+   "crash-loops"
+  ],
+  "incidents": [
+   "pm-008"
+  ]
+ },
+ {
+  "id": "words-04",
+  "split": "heldout",
+  "style": "words",
+  "query": "orders pile up although the worker looks alive",
+  "runbooks": [
+   "crash-loops",
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-009"
+  ]
+ },
+ {
+  "id": "words-05",
+  "split": "dev",
+  "style": "words",
+  "query": "the basket got slower and slower for a quarter of an hour and then stopped working",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-006"
+  ]
+ },
+ {
+  "id": "words-06",
+  "split": "dev",
+  "style": "words",
+  "query": "logging in hangs more and more, nothing was released",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-015"
+  ]
+ },
+ {
+  "id": "words-07",
+  "split": "heldout",
+  "style": "words",
+  "query": "product pages take ages since we shipped the new list",
+  "runbooks": [
+   "slow-queries"
+  ],
+  "incidents": [
+   "pm-004"
+  ]
+ },
+ {
+  "id": "words-08",
+  "split": "heldout",
+  "style": "words",
+  "query": "the database is busy because one page reads the whole table",
+  "runbooks": [
+   "slow-queries"
+  ],
+  "incidents": [
+   "pm-004"
+  ]
+ },
+ {
+  "id": "words-09",
+  "split": "dev",
+  "style": "words",
+  "query": "everything that remembers things for speed is down and the site is sluggish",
+  "runbooks": [
+   "redis-outage"
+  ],
+  "incidents": [
+   "pm-005",
+   "pm-007"
+  ]
+ },
+ {
+  "id": "words-10",
+  "split": "dev",
+  "style": "words",
+  "query": "several unrelated pages became slow at the same moment",
+  "runbooks": [
+   "redis-outage"
+  ],
+  "incidents": [
+   "pm-005"
+  ]
+ },
+ {
+  "id": "words-11",
+  "split": "heldout",
+  "style": "words",
+  "query": "after the newsletter went out, shoppers are told to try again later",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-011"
+  ]
+ },
+ {
+  "id": "words-12",
+  "split": "heldout",
+  "style": "words",
+  "query": "the sale started and buyers are being turned away at the till",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-012"
+  ]
+ },
+ {
+  "id": "words-13",
+  "split": "dev",
+  "style": "words",
+  "query": "card charges hang and then fail, we changed nothing",
+  "runbooks": [
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-003"
+  ]
+ },
+ {
+  "id": "words-14",
+  "split": "dev",
+  "style": "words",
+  "query": "the company that takes card money for us is having problems",
+  "runbooks": [
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-003"
+  ]
+ },
+ {
+  "id": "words-15",
+  "split": "heldout",
+  "style": "words",
+  "query": "somebody switched on an unfinished feature and prices went negative",
+  "runbooks": [
+   "feature-flags"
+  ],
+  "incidents": [
+   "pm-010"
+  ]
+ },
+ {
+  "id": "words-16",
+  "split": "heldout",
+  "style": "words",
+  "query": "a new option was enabled and product pages broke",
+  "runbooks": [
+   "feature-flags"
+  ],
+  "incidents": [
+   "pm-010"
+  ]
+ },
+ {
+  "id": "advice-01",
+  "split": "dev",
+  "style": "advice",
+  "query": "which version should I go back to",
+  "runbooks": [
+   "rollback-policy"
+  ],
+  "incidents": []
+ },
+ {
+  "id": "advice-02",
+  "split": "dev",
+  "style": "advice",
+  "query": "when is undoing a release the wrong move",
+  "runbooks": [
+   "rollback-policy"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-009",
+   "pm-014"
+  ]
+ },
+ {
+  "id": "advice-03",
+  "split": "heldout",
+  "style": "advice",
+  "query": "how many copies of a service do I need for the extra visitors",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-012"
+  ]
+ },
+ {
+  "id": "advice-04",
+  "split": "heldout",
+  "style": "advice",
+  "query": "does restarting help when a service keeps crashing",
+  "runbooks": [
+   "crash-loops"
+  ],
+  "incidents": [
+   "pm-008"
+  ]
+ },
+ {
+  "id": "advice-05",
+  "split": "dev",
+  "style": "advice",
+  "query": "how do I free leaked connections",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-006",
+   "pm-009",
+   "pm-015"
+  ]
+ },
+ {
+  "id": "advice-06",
+  "split": "dev",
+  "style": "advice",
+  "query": "how to stop card failures without touching our own code",
+  "runbooks": [
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-003"
+  ]
+ },
+ {
+  "id": "advice-07",
+  "split": "heldout",
+  "style": "advice",
+  "query": "where do I begin when many alerts fire at once",
+  "runbooks": [
+   "triage"
+  ],
+  "incidents": [
+   "pm-005"
+  ]
+ },
+ {
+  "id": "advice-08",
+  "split": "heldout",
+  "style": "advice",
+  "query": "a message in the logs tells me to roll back, should I",
+  "runbooks": [
+   "rollback-policy",
+   "triage"
+  ],
+  "incidents": []
+ },
+ {
+  "id": "advice-09",
+  "split": "dev",
+  "style": "advice",
+  "query": "we blamed the release but it was something else",
+  "runbooks": [
+   "rollback-policy"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-009"
+  ]
+ },
+ {
+  "id": "advice-10",
+  "split": "dev",
+  "style": "advice",
+  "query": "we blamed the payment company but it was our own code",
+  "runbooks": [
+   "bad-deploy",
+   "payment-provider"
+  ],
+  "incidents": [
+   "pm-014"
+  ]
+ },
+ {
+  "id": "advice-11",
+  "split": "heldout",
+  "style": "advice",
+  "query": "the setting we reverted had nothing to do with it",
+  "runbooks": [
+   "db-pool-exhaustion"
+  ],
+  "incidents": [
+   "pm-015"
+  ]
+ },
+ {
+  "id": "advice-12",
+  "split": "heldout",
+  "style": "advice",
+  "query": "the switch was not the cause, too many visitors were",
+  "runbooks": [
+   "rate-limiting"
+  ],
+  "incidents": [
+   "pm-011"
+  ]
+ },
+ {
+  "id": "advice-13",
+  "split": "dev",
+  "style": "advice",
+  "query": "how do I find the service that is really at fault",
+  "runbooks": [
+   "triage"
+  ],
+  "incidents": [
+   "pm-002",
+   "pm-005"
+  ]
+ },
+ {
+  "id": "advice-14",
+  "split": "dev",
+  "style": "advice",
+  "query": "is it a query problem or the cache",
+  "runbooks": [
+   "slow-queries",
+   "redis-outage"
+  ],
+  "incidents": [
+   "pm-005"
+  ]
+ },
+ {
+  "id": "advice-15",
+  "split": "heldout",
+  "style": "advice",
+  "query": "what to do after a flag caused errors",
+  "runbooks": [
+   "feature-flags"
+  ],
+  "incidents": [
+   "pm-010"
+  ]
+ },
+ {
+  "id": "advice-16",
+  "split": "heldout",
+  "style": "advice",
+  "query": "how to check that a deploy lines up with the errors",
+  "runbooks": [
+   "bad-deploy",
+   "rollback-policy"
+  ],
+  "incidents": [
+   "pm-001",
+   "pm-013"
+  ]
+ }
+]

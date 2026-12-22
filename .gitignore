@@ -25,6 +25,7 @@ evals/results/runs/
 # Runtime state (audit log, users, MCP keys) and local tool downloads
 var/
 .tools/
+.models/
 .env.*
 !.env.example
 

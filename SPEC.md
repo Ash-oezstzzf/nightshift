@@ -238,9 +238,11 @@ back from now; `window` is the number of ticks back (1 to 120).
 
 **Runbook RAG.** Split each runbook at `##` headings (slug from the file name, section slug from the
 heading). Rank with BM25 (`rank-bm25`, Apache-2.0) over lower-cased word tokens. With
-`Settings.runbook_search == "hybrid"`, also embed with `nomic-embed-text` through Ollama `/api/embed`
-(cache vectors in memory per process) and fuse the two rankings with reciprocal rank fusion (k=60); if
-Ollama is unreachable, fall back to BM25 and say so in `note`. Write about 10 runbooks, one per
+`Settings.runbook_search == "hybrid"`, also rank by meaning (`tools/semantic.py`: the embedding model
+`BAAI/bge-small-en-v1.5` and an in-memory Qdrant index) and fuse the two rankings with reciprocal rank
+fusion (k=60). `"reranked"` also orders the best 12 with `cross-encoder/ms-marco-MiniLM-L6-v2`. Both
+models are optional, pinned by revision and SHA-256, and loaded from `.models/` only; without them,
+fall back to BM25 and say so in `note`. `python -m evals.retrieval.run` compares the methods. Write about 10 runbooks, one per
 fault family plus general ones (triage, rollback policy, rate limiting, payment provider), each with
 sections like Symptoms, Checks, Mitigation, Follow-up. Synthetic, generic content.
 

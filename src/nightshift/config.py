@@ -19,6 +19,7 @@ SCENARIOS_DIR = REPO_ROOT / "scenarios"
 REPLAYS_DIR = REPO_ROOT / "web" / "public" / "replays"
 WEB_DIST_DIR = REPO_ROOT / "web" / "dist" / "nightshift-web" / "browser"
 VAR_DIR = REPO_ROOT / "var"  # runtime state for local runs (gitignored): audit log, users, keys
+MODELS_DIR = REPO_ROOT / ".models"  # optional search models (scripts/fetch_models.py)
 
 
 class ConfigError(ValueError):
@@ -85,8 +86,7 @@ class Settings:
     tool_timeout_s: float = 10.0  # one MCP tool call
 
     # Retrieval
-    runbook_search: Literal["bm25", "hybrid"] = "bm25"
-    embed_model: str = "nomic-embed-text"
+    runbook_search: Literal["bm25", "hybrid", "reranked"] = "bm25"  # the last two need the optional models
 
     # Fix verification
     verify_ticks: int = 10
@@ -133,8 +133,8 @@ class Settings:
         if step_mode not in ("schema", "native"):
             raise ConfigError(f"NIGHTSHIFT_STEP_MODE must be schema or native, not {step_mode!r}")
         search = os.environ.get("NIGHTSHIFT_RUNBOOK_SEARCH", d.runbook_search)
-        if search not in ("bm25", "hybrid"):
-            raise ConfigError(f"NIGHTSHIFT_RUNBOOK_SEARCH must be bm25 or hybrid, not {search!r}")
+        if search not in ("bm25", "hybrid", "reranked"):
+            raise ConfigError(f"NIGHTSHIFT_RUNBOOK_SEARCH must be bm25, hybrid or reranked, not {search!r}")
         cors_raw = os.environ.get("NIGHTSHIFT_CORS_ORIGINS", "")
         hosts_raw = os.environ.get("NIGHTSHIFT_ALLOWED_HOSTS", "")
         level = os.environ.get("NIGHTSHIFT_LOG_LEVEL", d.log_level).strip().upper()
@@ -157,8 +157,7 @@ class Settings:
             max_steps=_int("NIGHTSHIFT_MAX_STEPS", d.max_steps, 1, 40),
             max_total_tokens=_int("NIGHTSHIFT_MAX_TOTAL_TOKENS", d.max_total_tokens, 1_000, 500_000),
             max_wall_s=_int("NIGHTSHIFT_MAX_WALL_S", d.max_wall_s, 10, 3_600),
-            runbook_search="hybrid" if search == "hybrid" else "bm25",
-            embed_model=os.environ.get("NIGHTSHIFT_EMBED_MODEL", d.embed_model),
+            runbook_search=cast(Literal["bm25", "hybrid", "reranked"], search),
             verify_ticks=_int("NIGHTSHIFT_VERIFY_TICKS", d.verify_ticks, 3, 60),
             api_host=os.environ.get("NIGHTSHIFT_HOST", d.api_host),
             api_port=_int("NIGHTSHIFT_PORT", d.api_port, 1, 65_535),
