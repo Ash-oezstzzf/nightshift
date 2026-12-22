@@ -28,6 +28,7 @@ SESSION_COOKIE_SECURE = "__Host-ns_session"
 SESSION_COOKIE_PLAIN = "ns_session"
 CSRF_HEADER = "X-CSRF-Token"
 LOGOUTS_PER_USER_MIN = 30
+PASSWORD_CHANGES_PER_USER = 5  # per 5 minutes; also bounds guesses of the current password
 
 
 def session_cookie_name(settings: Settings) -> str:
@@ -99,12 +100,15 @@ OptionalSessionDep = Annotated[Session | None, Depends(get_optional_session)]
 
 def require_role(role: Role) -> Callable[..., Session]:
     """Dependency factory: the session if its role is at least `role` (viewer < operator < approver);
-    otherwise 403 `forbidden` and an `authz.denied` audit entry."""
+    otherwise 403 `forbidden` and an `authz.denied` audit entry. A session that began with a temporary
+    password gets 403 `password_change_required` until the person has chosen their own."""
     if role not in ROLES:
         raise ValueError(f"unknown role {role!r}")
     needed = ROLES.index(role)
 
     def dependency(request: Request, session: SessionDep, ctx: SecurityDep) -> Session:
+        if session.must_change_password:
+            raise ApiError(403, "password_change_required")
         if ROLES.index(session.role) >= needed:
             return session
         ctx.record(
@@ -217,4 +221,5 @@ def rate_limit(
 
 limit_reads = rate_limit("reads", lambda s: s.rate_reads_per_user, 60)
 limit_writes = rate_limit("writes", lambda s: s.rate_writes_per_user, 60)
+limit_password_changes = rate_limit("password_change", lambda _: PASSWORD_CHANGES_PER_USER, 300)
 limit_logouts = rate_limit("logout", lambda _: LOGOUTS_PER_USER_MIN, 60)

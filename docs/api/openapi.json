@@ -180,6 +180,7 @@
               "unauthenticated",
               "forbidden",
               "csrf_failed",
+              "password_change_required",
               "not_found",
               "busy",
               "stale_proposal",
@@ -1074,6 +1075,29 @@
         "title": "LoginBody",
         "type": "object"
       },
+      "PasswordBody": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordBody",
+        "type": "object"
+      },
       "Postmortem": {
         "properties": {
           "fix": {
@@ -1387,6 +1411,11 @@
           "csrf_token": {
             "title": "Csrf Token",
             "type": "string"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
           "user": {
             "$ref": "#/components/schemas/UserInfo"
@@ -1848,6 +1877,58 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "description": "Replace one's own password. Needs the current one, so a borrowed session is not enough. Every\nsession of the user ends, and this browser gets a new one.",
+        "operationId": "change_password_api_v1_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was refused"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service could not answer"
+          }
+        },
+        "summary": "Change Password",
         "tags": [
           "auth"
         ]

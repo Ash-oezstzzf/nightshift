@@ -967,6 +967,7 @@ ErrorCode = Literal[
     "unauthenticated",
     "forbidden",
     "csrf_failed",
+    "password_change_required",
     "not_found",
     "busy",
     "stale_proposal",
@@ -998,6 +999,7 @@ class UserInfo(BaseModel):
 class SessionInfo(BaseModel):
     user: UserInfo
     csrf_token: str  # send back as the X-CSRF-Token header on every POST
+    must_change_password: bool = False  # signed in with a temporary password: only changing it is possible
 
 
 class ReadyStatus(BaseModel):

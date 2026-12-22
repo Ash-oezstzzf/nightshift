@@ -11,9 +11,9 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 
 | Level | met | not met | accepted risk | not applicable | total |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 35 | 9 | 6 | 20 | 70 |
-| 2 | 76 | 17 | 10 | 80 | 183 |
-| 1 and 2 | 111 | 26 | 16 | 100 | 253 |
+| 1 | 38 | 6 | 6 | 20 | 70 |
+| 2 | 77 | 15 | 11 | 80 | 183 |
+| 1 and 2 | 115 | 21 | 17 | 100 | 253 |
 
 ## V1 Encoding and sanitization
 
@@ -124,8 +124,8 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 6.1.2 | 2 | Keep a list of words not allowed in passwords | met | `COMMON_WORDS` in `src/nightshift/security/passwords.py` |
 | 6.1.3 | 2 | Document every way to sign in | met | Threat model C-02 (people) and C-09 (MCP keys) |
 | 6.2.1 | 1 | At least 8 characters | met | `src/nightshift/security/passwords.py:27` |
-| 6.2.2 | 1 | People can change their password | not met | QA-26: only an administrator can, by CLI |
-| 6.2.3 | 1 | A change needs the old and the new password | not met | QA-26: no such function |
+| 6.2.2 | 1 | People can change their password | met | `POST /auth/password`: `tests/security/test_password_change.py::test_change_ends_every_other_session` |
+| 6.2.3 | 1 | A change needs the old and the new password | met | `tests/security/test_password_change.py::test_refused_changes` |
 | 6.2.4 | 1 | Refuse common passwords | accepted risk | R-13: rules with a word list, not a list of the most common passwords; `tests/security/test_passwords.py::test_easy_passwords_are_refused` |
 | 6.2.5 | 1 | No composition rules | met | `src/nightshift/security/passwords.py:39` |
 | 6.2.6 | 1 | Password field is masked | not met | Not verified: `web/` was still being built by another agent during this review |
@@ -139,7 +139,7 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 6.3.2 | 1 | No default accounts | met | `tests/security/test_context.py::test_c03_no_users_by_default` |
 | 6.3.3 | 2 | Multi-factor sign-in | accepted risk | R-11 |
 | 6.3.4 | 2 | No undocumented way to sign in | met | Only the login route and MCP keys: `src/nightshift/security/routes.py:64`, `src/nightshift/security/middleware.py:317` |
-| 6.4.1 | 1 | Initial passwords expire or are single use | not met | QA-26: a generated password stays valid: `src/nightshift/security/passwords.py:45` |
+| 6.4.1 | 1 | Initial passwords expire or are single use | met | A password set by an administrator only allows choosing a new one: `tests/security/test_password_change.py::test_a_temporary_password_only_allows_changing_it` |
 | 6.4.2 | 1 | No hints or secret questions | met | None in `src/nightshift/security/users.py:43` |
 | 6.4.3 | 2 | Safe reset of a forgotten password | met | Administrator CLI only: `tests/security/test_cli.py::test_c01_users_list_disable_set_password` |
 | 6.4.4 | 2 | Identity check when a factor is lost | not applicable | No one-time codes, lookup secrets or second factor exist (see 6.3.3) |
@@ -173,9 +173,9 @@ the note "not verified". Line numbers are those of the reviewed code and move wh
 | 7.4.2 | 1 | Disabling an account ends its sessions | met | `tests/security/adversarial/test_http.py::test_stream_ends_with_the_session` |
 | 7.4.3 | 2 | Offer to end other sessions after a password change | met | A new password ends them all: `src/nightshift/security/users.py:52` |
 | 7.4.4 | 2 | Sign-out visible everywhere | not met | Not verified: `web/` was still being built by another agent during this review |
-| 7.4.5 | 2 | Administrators can end sessions | not met | Only by disabling the user, setting a new password or restarting; no command ends sessions alone |
+| 7.4.5 | 2 | Administrators can end sessions | met | `users set-password` or `users disable` on the command line ends a user's sessions: `tests/security/test_deps.py` |
 | 7.5.1 | 2 | Sign in again before changing account data | not applicable | The app has no account changes |
-| 7.5.2 | 2 | People can see and end their sessions | not met | No such function |
+| 7.5.2 | 2 | People can see and end their sessions | accepted risk | R-15: a person ends all other sessions by changing the password, but cannot list them |
 | 7.6.1 | 2 | Federated session lifetime | not applicable | No identity provider or federation |
 | 7.6.2 | 2 | No session without a user action | met | Sessions are made at login only: `src/nightshift/security/routes.py:94` |
 

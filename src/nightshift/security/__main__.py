@@ -106,13 +106,14 @@ def _users(args: argparse.Namespace, settings: Settings, log: AuditLog, stdin: T
     generated = not args.password_stdin
     password = generate_password() if generated else _read_password(stdin)
     if args.command == "add":
-        store.add(args.name, args.role, password)
+        store.add(args.name, args.role, password, temporary=True)
         print(f"Added {args.name} ({args.role}).", file=out)
     else:
-        store.set_password(args.name, password)
+        store.set_password(args.name, password, temporary=True)
         print(f"Changed the password of {args.name}. Their sessions end at their next request.", file=out)
     if generated:
         print(f"Password (shown once, store it now): {password}", file=out)
+    print("It is temporary: they must choose their own when they sign in.", file=out)
     # Audited after the secret is shown: if the audit write fails, the change is still usable and the
     # operator is told it went unrecorded (exit status 1), rather than holding a secret nobody saw.
     if args.command == "add":

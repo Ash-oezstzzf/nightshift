@@ -14,6 +14,7 @@ the request came with.
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -29,15 +30,18 @@ from nightshift.security.deps import (
     csrf_protect,
     enforce_rate_limit,
     limit_logouts,
+    limit_password_changes,
     limit_reads,
     require_role,
     session_cookie_name,
 )
 from nightshift.security.errors import ApiError
 from nightshift.security.middleware import network_of
-from nightshift.security.passwords import MAX_PASSWORD, verify_password
+from nightshift.security.passwords import MAX_PASSWORD, PasswordPolicyError, check_new_password, verify_password
 from nightshift.security.sessions import Session
-from nightshift.security.users import USERNAME_PATTERN
+from nightshift.security.users import USERNAME_PATTERN, UserStoreError
+
+log = logging.getLogger("nightshift.security")
 
 LOGIN_FAILED_MESSAGE = "Sign-in failed. Check your username and password."
 LOCK_AFTER = 5
@@ -52,6 +56,13 @@ class LoginBody(BaseModel):
 
     username: str = Field(min_length=1, max_length=64, pattern=USERNAME_PATTERN)
     password: str = Field(min_length=1, max_length=MAX_PASSWORD)
+
+
+class PasswordBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD)
+    new_password: str = Field(min_length=1, max_length=MAX_PASSWORD)
 
 
 def _set_session_cookie(response: Response, raw_id: str, request: Request, ctx: SecurityDep) -> None:
@@ -130,6 +141,53 @@ def auth_router() -> APIRouter:
             samesite="strict",
         )
         return response
+
+    @router.post(
+        "/auth/password",
+        response_model=SessionInfo,
+        dependencies=[Depends(limit_password_changes), Depends(csrf_protect)],
+    )
+    def change_password(
+        body: PasswordBody, request: Request, response: Response, session: SessionDep, ctx: SecurityDep
+    ) -> SessionInfo:
+        """Replace one's own password. Needs the current one, so a borrowed session is not enough. Every
+        session of the user ends, and this browser gets a new one."""
+        ip = client_ip(request)
+        user = ctx.users.get(session.username)
+        if user is None:  # removed since the session was checked
+            raise ApiError(401, "unauthenticated")
+
+        def refuse(field: str, message: str) -> ApiError:
+            ctx.record(
+                "user.password_change_refused",
+                actor=user.username,
+                role=user.role,
+                outcome="failure",
+                details={"field": field},
+                client_ip=ip,
+            )
+            return ApiError(422, "validation_error", fields={field: message})
+
+        if not verify_password(body.current_password, user.password_hash):
+            raise refuse("current_password", "This is not your current password.")
+        if body.new_password == body.current_password:
+            raise refuse("new_password", "Choose a password that differs from the current one.")
+        try:
+            check_new_password(body.new_password, username=user.username)
+        except PasswordPolicyError as exc:
+            raise refuse("new_password", f"{str(exc)[:1].upper()}{str(exc)[1:]}.") from None
+        try:
+            ctx.audit.append(
+                "user.password_changed", actor=user.username, role=user.role, outcome="success", client_ip=ip
+            )
+            changed = ctx.users.set_password(user.username, body.new_password)
+        except (AuditError, UserStoreError, OSError) as exc:
+            log.error("password not changed", extra={"error_type": type(exc).__name__})
+            raise ApiError(503, "internal", "The password could not be changed right now. Try again later.") from None
+        ctx.sessions.destroy_user(user.username)
+        raw_id, fresh = ctx.sessions.create(changed)
+        _set_session_cookie(response, raw_id, request, ctx)
+        return fresh.info()
 
     @router.get("/auth/session", response_model=SessionInfo | None)
     def current_session(session: OptionalSessionDep) -> SessionInfo | None:

@@ -28,6 +28,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/ready"): "public",
     ("POST", "/auth/login"): "public",
     ("POST", "/auth/logout"): "viewer",
+    ("POST", "/auth/password"): "viewer",
     ("GET", "/auth/session"): "public",
     ("GET", "/scenarios"): "viewer",
     ("GET", "/fault-types"): "viewer",

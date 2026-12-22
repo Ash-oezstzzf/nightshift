@@ -37,10 +37,15 @@ class Session:
     csrf_token: str
     created_at: float
     last_seen: float
+    must_change_password: bool = False
     credential_tag: str = ""  # User.credential_tag at login; a different tag later means the password changed
 
     def info(self) -> SessionInfo:
-        return SessionInfo(user=UserInfo(username=self.username, role=self.role), csrf_token=self.csrf_token)
+        return SessionInfo(
+            user=UserInfo(username=self.username, role=self.role),
+            csrf_token=self.csrf_token,
+            must_change_password=self.must_change_password,
+        )
 
 
 class SessionStore:
@@ -77,6 +82,7 @@ class SessionStore:
             csrf_token=secrets.token_urlsafe(32),
             created_at=now,
             last_seen=now,
+            must_change_password=user.temporary,
             credential_tag=user.credential_tag,
         )
         with self._lock:

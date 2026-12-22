@@ -34,6 +34,7 @@ DEFAULT_MESSAGES: dict[str, str] = {
     "not_found": "Not found.",
     "busy": "Something else is running. Try again when it has finished.",
     "stale_proposal": "The proposal has changed. Review the current proposal.",
+    "password_change_required": "Choose your own password first.",
     "wrong_state": "That is not possible in the current state.",
     "rate_limited": "Too many requests. Try again later.",
     "payload_too_large": "The request body is too large.",

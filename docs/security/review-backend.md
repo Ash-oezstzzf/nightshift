@@ -77,7 +77,7 @@ Handled on 23 December 2026 by the lead. `R-xx` are accepted risks in [threat-mo
 | QA-23 | Fixed. |
 | QA-24 | Body timeout fixed (15 s, then 408). Slow headers: R-14. |
 | QA-25 | Fixed. |
-| QA-26 | Common words are refused. No breached-password list: R-13. Changing one's own password is still open. |
+| QA-26 | Common words are refused. People can change their own password, and one set by an administrator must be replaced at the first sign-in. No breached-password list: R-13. |
 | QA-27 | Fixed in the report notes. |
 | QA-28 | Fixed. Refused with 400 and the connection is closed. |
 | QA-29 | Fixed. |

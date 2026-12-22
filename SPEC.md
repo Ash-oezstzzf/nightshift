@@ -465,6 +465,7 @@ always taken from the session, never from the request body.
 | GET /api/v1/ready | public | | `ReadyStatus`; 200 when ready or degraded (model missing), 503 when not ready |
 | POST /api/v1/auth/login | public | `{username, password}` | `SessionInfo` and the session cookie; 401 `unauthenticated` with one generic message for any failure |
 | POST /api/v1/auth/logout | viewer | | 204; the session is destroyed server-side |
+| POST /api/v1/auth/password | viewer | `{current_password, new_password}` | `SessionInfo`; every other session of the user ends; 422 with `fields` for a wrong current or a refused new password; the only POST besides logout that works with a temporary password (others: 403 `password_change_required`) |
 | GET /api/v1/auth/session | public | | `SessionInfo` (a new tab gets its CSRF token here), or `null` when nobody is signed in |
 | GET /api/v1/scenarios | viewer | | `[Scenario.public()]` (never faults or truth) |
 | GET /api/v1/fault-types | viewer | | `[{type, title, category, targets, params: [ParamDef]}]` (flag params list the flags) |
@@ -727,7 +728,7 @@ Every module has tests in `tests/security/`. Standard library first (`hashlib.sc
 passwords.py  hash_password(pw) -> str   "scrypt$32768$8$3$<salt b64>$<hash b64>", 16-byte salt
               verify_password(pw, stored) -> bool   constant time; a dummy hash for unknown users
               generate_password() -> str   secrets.token_urlsafe(18); password rules: 12-128 characters
-users.py      User {username, role, password_hash, disabled}; UserStore(path | None): load, get, add,
+users.py      User {username, role, password_hash, disabled, temporary}; UserStore(path | None): load, get, add,
               set_password, disable, list (atomic writes, file mode 0600 where the OS supports it)
 keys.py       KeyStore(path | None): add(name) -> plaintext key "nsk_" + token_urlsafe(32), shown once;
               verify(key) -> name | None (sha256 + compare_digest); revoke(name); list()
@@ -751,7 +752,7 @@ logging.py    configure_logging(settings): JSON lines to stdout, request ID, red
 deps.py       FastAPI dependencies: get_session (cookie -> Session, 401), require_role(role) (403 and
               an authz.denied audit entry), csrf_protect (X-CSRF-Token and Origin, 403 csrf_failed),
               client_ip(request) (X-Forwarded-For only when settings.trust_proxy), rate limit helpers
-routes.py     auth_router(): POST /auth/login, POST /auth/logout, GET /auth/session; audit_router():
+routes.py     auth_router(): POST /auth/login, POST /auth/logout, POST /auth/password, GET /auth/session; audit_router():
               GET /audit (approver)
 context.py    SecurityContext {settings, users, keys, sessions, audit, limiter};
               build_security(settings) -> SecurityContext (loads files, verifies the audit chain,

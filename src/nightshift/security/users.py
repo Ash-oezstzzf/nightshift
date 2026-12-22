@@ -12,17 +12,19 @@ Development users (`persist=False`) live only in memory and are never written to
 from __future__ import annotations
 
 import builtins
+import contextlib
 import hashlib
 import logging
 import re
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from nightshift.contracts import ROLES, Role
-from nightshift.security._fileio import StoreFileError, atomic_write_json, file_stamp, read_json_file
+from nightshift.security._fileio import StoreFileError, atomic_write_json, file_lock, file_stamp, read_json_file
 from nightshift.security.passwords import hash_password, is_valid_hash
 
 log = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ log = logging.getLogger(__name__)
 USERNAME_PATTERN = r"^[a-z0-9._-]{1,64}$"
 USERNAME_RE = re.compile(USERNAME_PATTERN)
 FILE_VERSION = 1
+LOCK_TIMEOUT_S = 10.0
 
 
 class UserStoreError(ValueError):
@@ -47,6 +50,7 @@ class User(BaseModel):
     role: Role
     password_hash: str = Field(min_length=1, max_length=512)
     disabled: bool = False
+    temporary: bool = False  # set by an administrator: the person must replace the password when they sign in
 
     @property
     def credential_tag(self) -> str:
@@ -137,10 +141,18 @@ class UserStore:
         atomic_write_json(self.path, data)
         self._stamp = file_stamp(self.path)
 
-    def _require_writable(self) -> None:
-        self._maybe_reload()
-        if self._broken:
-            raise UsersFileError("the users file is malformed; fix or restore it first")
+    @contextlib.contextmanager
+    def _writing(self) -> Iterator[None]:
+        """Hold the store for one change. The lock file keeps the command line tool and the API from
+        overwriting each other's change to the users file."""
+        with self._lock, contextlib.ExitStack() as held:
+            if self.path is not None:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                held.enter_context(file_lock(self.path.with_name(self.path.name + ".lock"), LOCK_TIMEOUT_S))
+            self._maybe_reload()
+            if self._broken:
+                raise UsersFileError("the users file is malformed; fix or restore it first")
+            yield
 
     def get(self, username: str) -> User | None:
         """The user, or None if unknown (or the file is broken). Disabled users are returned as such."""
@@ -156,16 +168,15 @@ class UserStore:
             merged = {**self._ephemeral, **self._users}
             return [merged[name] for name in sorted(merged)]
 
-    def add(self, username: str, role: str, password: str, *, persist: bool = True) -> User:
+    def add(self, username: str, role: str, password: str, *, persist: bool = True, temporary: bool = False) -> User:
         """Add a user. The password must meet the policy; only its scrypt hash is kept."""
         check_username(username)
         checked_role = _check_role(role)
         password_hash = hash_password(password, username=username)
-        with self._lock:
-            self._require_writable()
+        with self._writing():
             if username in self._users or username in self._ephemeral:
                 raise UserStoreError(f"user {username!r} already exists")
-            user = User(username=username, role=checked_role, password_hash=password_hash)
+            user = User(username=username, role=checked_role, password_hash=password_hash, temporary=temporary)
             if persist:
                 self._users[username] = user
                 self._save()
@@ -186,18 +197,16 @@ class UserStore:
             raise UserStoreError(f"no user named {username!r}")
         return user
 
-    def set_password(self, username: str, password: str) -> User:
+    def set_password(self, username: str, password: str, *, temporary: bool = False) -> User:
         """Set a new password (and re-enable nothing: a disabled user stays disabled)."""
         password_hash = hash_password(password, username=username)
-        with self._lock:
-            self._require_writable()
-            user = self._existing(username).model_copy(update={"password_hash": password_hash})
+        with self._writing():
+            user = self._existing(username).model_copy(update={"password_hash": password_hash, "temporary": temporary})
             self._replace(user)
             return user
 
     def disable(self, username: str) -> User:
-        with self._lock:
-            self._require_writable()
+        with self._writing():
             user = self._existing(username).model_copy(update={"disabled": True})
             self._replace(user)
             return user
