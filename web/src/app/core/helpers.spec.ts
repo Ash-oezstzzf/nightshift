@@ -99,6 +99,12 @@ describe('progressOf and the scripted incidents', () => {
     expect(after('step.started').status).toBe('investigating');
     expect(after('approval.decided').status).toBe('fixing');
     expect(after('fix.applied').status).toBe('verifying');
+    expect(after('verification.finished').status).toBe('resolved');
+    const refused = events.map((e) =>
+      e.type === 'fix.applied' ? { ...e, data: { ...e.data, ok: false } } : e,
+    );
+    const applied = refused.findIndex((e) => e.type === 'fix.applied');
+    expect(progressOf(refused.slice(0, applied + 1)).status).toBe('unresolved');
     const [step] = after('step.finished').steps;
     expect(step?.finishedAtMs).toBeGreaterThan(step?.startedAtMs ?? 0);
   });

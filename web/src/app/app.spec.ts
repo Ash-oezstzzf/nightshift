@@ -2,7 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  NavigationEnd,
+  Router,
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { sessionFor } from '../testing/fixtures';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -71,6 +77,7 @@ describe('App shell', () => {
   afterEach(() => {
     fixture.destroy();
     document.documentElement.removeAttribute('data-theme');
+    Reflect.deleteProperty(document, 'fonts');
     localStorage.clear();
   });
 
@@ -92,6 +99,26 @@ describe('App shell', () => {
     expect(text('h1')).toBe(heading);
     expect(document.title).toBe(`${heading} | Nightshift`);
     expect(page.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('draws a new page whole at once, so its message never pushes it down later', async () => {
+    await signIn();
+    await open('/replays');
+    TestBed.inject(AuthService).expire();
+    let first: string | null | undefined;
+    const events = router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) first = page.querySelector('.banner')?.textContent;
+    });
+    await open('/sign-in');
+    events.unsubscribe();
+    expect(first).toContain('Your session ended. Sign in again.');
+  });
+
+  it('fetches the font for evidence IDs before any text needs it', () => {
+    const load = vi.fn().mockResolvedValue([]);
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { load } });
+    TestBed.createComponent(App).destroy();
+    expect(load).toHaveBeenCalledExactlyOnceWith('1rem "Atkinson Hyperlegible Mono Variable"');
   });
 
   it('shows who is signed in, the clock and the mode, and moves focus on navigation', async () => {

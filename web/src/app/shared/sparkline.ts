@@ -82,9 +82,12 @@ export class Sparkline {
     return threshold !== null && this.highest() >= threshold / 2 ? threshold : null;
   });
 
-  private readonly top = computed(
-    () => Math.max(this.highest(), this.shownThreshold() ?? 0) * 1.1 || 1,
-  );
+  /** Steady values leave as much room above as below, so a flat line runs through the middle. */
+  private readonly top = computed(() => {
+    const lowest = Math.max(0, Math.min(...this.values()));
+    const peak = Math.max(this.highest(), this.shownThreshold() ?? 0) * 1.1;
+    return (this.values().length > 0 && Math.max(peak, this.highest() + lowest)) || 1;
+  });
 
   private readonly points = computed(() => {
     const values = this.values();

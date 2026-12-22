@@ -2,7 +2,7 @@
 // app with the production security headers and the whole /api/v1 surface from the typed fixtures in
 // src/testing/fixtures. Node built-ins only; it listens on 127.0.0.1 and nowhere else.
 //
-//   MOCK_PORT    port, default 4310
+//   MOCK_PORT    port, default 4310; 0 picks a free one (the first line of output says which)
 //   MOCK_DIST    folder with the built app, default dist/nightshift-web/browser
 //   MOCK_STATE   the state to start in (see STATES), default alerting
 //   MOCK_OUTCOME how new investigations end (a script key), default resolved
@@ -11,6 +11,9 @@
 // Sign in as vera (viewer), omar (operator) or ash (approver) with the password below. The role names
 // work as user names too. POST /__mock/state changes state, outcome and speed while it runs:
 //   {"state": "busy", "outcome": "injection", "speed": "instant", "reset": true}
+// For tests: "hold": "step.finished#3" stops new investigations after their third finished step (also
+// "approval.decided", "fix.applied" ...), "resume": true lets them go on, and "drop": true cuts every open
+// event stream once, as a flaky network would.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -57,6 +60,8 @@ const ROLE_OF = Object.fromEntries(
 let state;
 let outcome;
 let speed;
+/** Where runs stop until "resume": { type, count }, or null. */
+let hold = null;
 let shop;
 let extraTicks;
 /** A fault was injected and has not shown yet. */
@@ -72,6 +77,11 @@ function parseSpeed(value) {
   if (value === 'instant') return Infinity;
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function parseHold(value) {
+  const [, type, count] = /^([a-z.]+)(?:#(\d+))?$/.exec(value) ?? [];
+  return type ? { type, count: Number(count ?? 1) } : null;
 }
 
 function shopFor(name) {
@@ -90,6 +100,8 @@ class Incident {
     this.events = [];
     this.listeners = new Set();
     this.timers = new Set();
+    /** Events that wait for "resume", and where they start. */
+    this.held = null;
   }
 
   push(event) {
@@ -107,6 +119,11 @@ class Incident {
     const start = this.events.at(-1)?.at_ms ?? 0;
     let previous = from;
     let wait = 0;
+    const free = this.freeToPlay(events);
+    if (free < events.length) {
+      this.held = { events: events.slice(free), from: events[free - 1]?.at_ms ?? from };
+      events = events.slice(0, free);
+    }
     for (const event of events) {
       wait += (event.at_ms - previous) / speed;
       previous = event.at_ms;
@@ -123,7 +140,23 @@ class Incident {
     }
   }
 
+  /** How many of these events may play before the hold. */
+  freeToPlay(events) {
+    if (!hold) return events.length;
+    let left = hold.count - this.events.filter((event) => event.type === hold.type).length;
+    if (left <= 0) return 0;
+    const last = events.findIndex((event) => event.type === hold.type && --left === 0);
+    return last < 0 ? events.length : last + 1;
+  }
+
+  resume() {
+    const { held } = this;
+    this.held = null;
+    if (held) this.play(held.events, held.from);
+  }
+
   stop() {
+    this.held = null;
     this.timers.forEach(clearTimeout);
     this.timers.clear();
   }
@@ -179,6 +212,8 @@ function reset() {
   sessions.clear();
   outcome = process.env.MOCK_OUTCOME ?? 'resolved';
   speed = parseSpeed(process.env.MOCK_SPEED ?? '5') ?? 5;
+  hold = null;
+  streams.forEach((res) => res.destroy());
   setState(process.env.MOCK_STATE ?? 'alerting');
 }
 
@@ -379,6 +414,7 @@ function stream(req, res, incident) {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'X-Accel-Buffering': 'no',
   });
+  res.flushHeaders(); // the real server also answers before there is an event to send
   const write = (event) => {
     res.write(`event: ${event.type}\nid: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
     if (event.type === 'incident.closed') res.end();
@@ -593,10 +629,19 @@ async function handleMock(req, res) {
     if (body.speed !== undefined && parseSpeed(body.speed) === null) {
       invalid({ speed: 'A number above 0, or "instant".' });
     }
+    if (body.hold !== undefined && body.hold !== null && !parseHold(body.hold)) {
+      invalid({ hold: 'An event type, with "#2" for the second one, or null.' });
+    }
     if (body.reset) reset();
     if (body.state !== undefined) setState(body.state);
     if (body.outcome !== undefined) outcome = body.outcome;
     if (body.speed !== undefined) speed = parseSpeed(body.speed);
+    if (body.hold !== undefined) hold = body.hold === null ? null : parseHold(body.hold);
+    if (body.resume) {
+      hold = null;
+      incidents.forEach((incident) => incident.resume());
+    }
+    if (body.drop) streams.forEach((res) => res.destroy());
   }
   send(res, 200, {
     state,
@@ -681,7 +726,9 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  process.stdout.write(`Mock Nightshift on http://${HOST}:${PORT} (state: ${state})\n`);
+  process.stdout.write(
+    `Mock Nightshift on http://${HOST}:${server.address().port} (state: ${state})\n`,
+  );
 });
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {

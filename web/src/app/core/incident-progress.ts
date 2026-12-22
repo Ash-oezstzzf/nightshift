@@ -111,10 +111,12 @@ export function progressOf(events: readonly IncidentEvent[]): IncidentProgress {
         break;
       case 'fix.applied':
         p.action = event.data;
-        p.status = 'verifying';
+        // A fix that did not run leaves nothing to check; the server calls that unresolved at once.
+        p.status = event.data.ok ? 'verifying' : 'unresolved';
         break;
       case 'verification.finished':
         p.verification = event.data;
+        p.status = event.data.recovered ? 'resolved' : 'unresolved';
         break;
       case 'postmortem.ready':
         p.postmortem = event.data;

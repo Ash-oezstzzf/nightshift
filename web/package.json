@@ -11,6 +11,10 @@
     "replays:sample": "node scripts/build-sample-replays.mjs",
     "test": "ng test",
     "test:ci": "ng test --watch=false --coverage",
+    "e2e": "npm run build && npm run build:pages && npm run e2e:types && playwright test",
+    "e2e:pages": "npm run build:pages && playwright test --project=pages",
+    "e2e:types": "tsc -p tsconfig.e2e.json",
+    "screenshots": "npm run build && npm run build:pages && playwright test --config=playwright.screenshots.config.ts",
     "lint": "ng lint",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

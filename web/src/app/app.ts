@@ -1,7 +1,10 @@
 import {
+  ApplicationRef,
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
   ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -23,6 +26,8 @@ import { StatusBanners } from './shell/status-banners';
 
 const pathOf = (url: string): string => url.split(/[?#]/, 1)[0] ?? '';
 
+const MONO = '1rem "Atkinson Hyperlegible Mono Variable"';
+
 /** The shell: skip link, header, banners, the current page and the live region. */
 @Component({
   selector: 'app-root',
@@ -33,13 +38,14 @@ const pathOf = (url: string): string => url.split(/[?#]/, 1)[0] ?? '';
     <app-header (signOut)="signOut()" />
     <main id="main" class="main" tabindex="-1" #main>
       <app-status-banners [signOutFailed]="signOutFailed()" (signOut)="signOut()" />
-      <router-outlet />
+      <router-outlet (activate)="drawPage()" />
     </main>
     <p class="visually-hidden" aria-live="polite" aria-atomic="true">{{ announcer.message() }}</p>
   `,
 })
 export class App {
   protected readonly announcer = inject(AnnouncerService);
+  private readonly app = inject(ApplicationRef);
   private readonly auth = inject(AuthService);
   private readonly clock = inject(ShiftClockService);
   private readonly connection = inject(ConnectionService);
@@ -49,10 +55,19 @@ export class App {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   protected readonly signOutFailed = signal(false);
+  private rendered = false;
   private readonly path = signal<string | null>(null);
   private readonly backOnline = computed(() => this.connection.server() === 'online');
 
   constructor() {
+    afterNextRender(() => (this.rendered = true));
+
+    // The browser fetches a font when text first needs it, which is in the middle of a streaming log. By
+    // then the swap would move the entries, so the font for evidence IDs is fetched now.
+    void inject(DOCUMENT)
+      .fonts?.load(MONO)
+      .catch(() => undefined);
+
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -75,6 +90,14 @@ export class App {
   protected skipToMain(event: Event): void {
     event.preventDefault(); // "#main" would resolve against <base href>, not this page
     this.main().nativeElement.focus();
+  }
+
+  /**
+   * A new page starts with its fixed parts only; what depends on data comes with the next change detection.
+   * The browser may paint in between, and the page then jumps, so it is drawn whole at once.
+   */
+  protected drawPage(): void {
+    if (this.rendered) this.app.tick();
   }
 
   protected async signOut(): Promise<void> {

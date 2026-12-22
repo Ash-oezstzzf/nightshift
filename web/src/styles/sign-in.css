@@ -1,1 +1,77 @@
 /* Sign-in page. Owned by the dashboard agent. */
+
+.sign-in__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.sign-in__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* The toggle sits inside the field's border, with room kept free for it. */
+.password {
+  position: relative;
+}
+
+.password .input {
+  padding-inline-end: calc(var(--space-7) + var(--space-5));
+}
+
+.password__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  min-width: calc(var(--space-7) + var(--space-4));
+  padding-inline: var(--space-3);
+}
+
+/* Edge adds its own reveal button; one is enough. */
+.password .input::-ms-reveal {
+  display: none;
+}
+
+/* Two lines are always there: first the hint, then a message in its place. */
+.sign-in__message {
+  min-height: calc(2 * 1em * var(--leading-body));
+}
+
+.sign-in__problem {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--status-bad);
+  overflow-wrap: anywhere;
+}
+
+.sign-in__problem .icon {
+  margin-block-start: 0.15em;
+}
+
+.sign-in__about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .sign-in__columns {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 26rem);
+    gap: var(--space-6);
+  }
+
+  /* In line with the first label in the form beside it. */
+  .sign-in__about {
+    padding-block-start: var(--space-4);
+  }
+}
+
+@media (min-width: 1280px) {
+  .sign-in__columns {
+    gap: var(--space-8);
+  }
+}

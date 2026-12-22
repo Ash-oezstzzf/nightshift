@@ -86,6 +86,14 @@ describe('Sparkline', () => {
     expect(svg?.querySelector('line')).not.toBeNull();
   });
 
+  it('draws steady values through the middle, level with the number beside them', async () => {
+    const fixture = TestBed.createComponent(Sparkline);
+    fixture.componentRef.setInput('metric', 'rps');
+    fixture.componentRef.setInput('values', [50, 50]);
+    await fixture.whenStable();
+    expect(root(fixture).querySelector('polyline')?.getAttribute('points')).toBe('0,16 120,16');
+  });
+
   it('leaves the threshold out when values are nowhere near it, and copes with little data', async () => {
     const fixture = TestBed.createComponent(Sparkline);
     fixture.componentRef.setInput('metric', 'error_rate');
@@ -270,6 +278,18 @@ describe('dialogs, evidence and messages', () => {
     expect(text(list.querySelectorAll('li')[3])).toBe('Evidence odd one');
   });
 
+  it('breaks a long evidence ID after its separators, and changes nothing else in it', async () => {
+    const id = 'alert:checkout:error_rate_high:t93';
+    fixture.componentInstance.ids.set([id, 'runbook:redis-outage#mitigation']);
+    await fixture.whenStable();
+    const [alert, runbook] = page.querySelectorAll('.chip__id');
+    const parts = (chip: Element) => [...chip.querySelectorAll('span')].map((x) => x.textContent);
+    expect(alert.textContent).toBe(id);
+    expect(parts(alert)).toEqual(['alert:', 'checkout:', 'error_', 'rate_', 'high:', 't93']);
+    expect(alert.querySelectorAll('wbr')).toHaveLength(6);
+    expect(parts(runbook)).toEqual(['runbook:', 'redis-outage#', 'mitigation']);
+  });
+
   it('shows evidence as text, never as markup', async () => {
     button(page, 'log:payments:t100:4').click();
     await fixture.whenStable();
@@ -279,7 +299,7 @@ describe('dialogs, evidence and messages', () => {
     const data = box.querySelector('pre');
     expect(data?.children).toHaveLength(0);
     expect(data?.textContent).toContain('"message": "<img src=x onerror=alert(1)>"');
-    expect(text(box)).toContain("Untrusted data from the shop's systems");
+    expect(text(box)).toContain("Data from the shop's systems. It may be wrong or hostile");
     button(box, 'Close').click();
     await fixture.whenStable();
     expect(box.open).toBe(false);
@@ -294,6 +314,8 @@ describe('dialogs, evidence and messages', () => {
 
   it('gives messages, empty lists and loading blocks their roles', () => {
     expect(text(page.querySelector('.banner[role="alert"] .banner__text'))).toBe('It broke.');
+    // The element around it must not be a second alert, or screen readers say it twice.
+    expect(page.querySelector('app-banner')?.hasAttribute('role')).toBe(false);
     expect(text(page.querySelector('.banner__actions button'))).toBe('Fix it');
     expect(text(page.querySelector('.empty'))).toBe('No recorded runs yet.');
     expect(text(page.querySelector('app-skeleton [role="status"]'))).toBe('Loading incidents');

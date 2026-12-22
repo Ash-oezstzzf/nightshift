@@ -17,13 +17,22 @@ import { EVIDENCE_LOOK } from './labels';
     >
       <app-icon [name]="look().icon" />
       <span class="visually-hidden">{{ look().label }} </span>
-      <span class="chip__id">{{ evidenceId() }}</span>
+      <span class="chip__id">
+        @for (part of parts(); track $index) {
+          <wbr /><span>{{ part }}</span>
+        }
+      </span>
     </button>
   `,
 })
 export class EvidenceChip {
   readonly evidenceId = input.required<string>();
   readonly activated = output<string>();
+
+  /** Split after its separators: a narrow chip breaks there first, not in the middle of a word. */
+  protected readonly parts = computed(
+    () => this.evidenceId().match(/[^:_#]*[:_#]+|[^:_#]+/g) ?? [],
+  );
 
   protected readonly look = computed(() => {
     const kind = evidenceKind(this.evidenceId());

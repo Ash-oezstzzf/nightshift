@@ -1,0 +1,12 @@
+/* The end-to-end tests: run by Playwright, checked with `npm run e2e:types`. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [],
+    "importHelpers": false
+  },
+  "files": [],
+  "include": ["e2e/**/*.ts", "playwright*.ts"],
+  "references": []
+}

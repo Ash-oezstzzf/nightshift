@@ -1,1 +1,201 @@
-/* Recorded runs: the list and the replay bar. Owned by the incident agent. */
+/* Replay: the list of runs and the replay bar. */
+
+app-replay-bar {
+  display: block;
+  min-width: 0;
+}
+
+/* ---- List ---- */
+
+.replay-note {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-accent);
+}
+
+.runs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.run {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-2);
+}
+
+.run__title {
+  font-size: var(--text-lg);
+}
+
+/* The whole card opens the run, and the whole card shows the focus. */
+.run__link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-panel);
+  content: '';
+}
+
+.run__link:focus-visible {
+  outline: none;
+}
+
+.run__link:focus-visible::after {
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+.run:hover {
+  border-color: var(--color-line-strong);
+}
+
+.run__facts {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* ---- Bar ---- */
+
+.replay-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+}
+
+.replay-bar__title {
+  font-weight: var(--weight-bold);
+}
+
+.replay-bar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* As wide as "Pause", so that nothing moves when it changes. */
+.replay-bar__play {
+  min-width: 7rem;
+}
+
+.replay-bar .button[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.replay-bar__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.replay-bar__time {
+  flex: none;
+  min-width: 6rem;
+  font-size: var(--text-sm);
+  text-align: end;
+}
+
+.progress {
+  display: block;
+  flex: 1;
+  min-width: 4rem;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-raised);
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--color-raised);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--color-accent);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--color-accent);
+}
+
+/* ---- Speed: radio buttons that look like the mode switch ---- */
+
+.speeds {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+}
+
+.speeds__option {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.speeds__input {
+  position: absolute;
+  /* Over the border too, so that the target is as high as the buttons beside it. */
+  inset: calc(-1 * var(--border)) 0;
+  width: 100%;
+  height: calc(100% + 2 * var(--border));
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.speeds__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  min-height: calc(var(--target-min) - 2 * var(--border));
+  border-radius: calc(var(--radius-control) - var(--border));
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.speeds__option:hover .speeds__label {
+  background: var(--color-raised);
+}
+
+.speeds__input:checked + .speeds__label {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.speeds__input:focus-visible + .speeds__label {
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+@media (min-width: 768px) {
+  .runs,
+  app-replay-list-page .skeleton:has(.skeleton__block--tile) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Beside the controls only where every state fits on one line, so that the bar keeps its height. */
+@media (min-width: 1280px) {
+  .replay-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .replay-bar__progress {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (forced-colors: active) {
+  .speeds__input:checked + .speeds__label {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

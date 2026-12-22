@@ -198,7 +198,8 @@ const RULES: Readonly<Record<AlertRule, { threshold: number; words: (value: numb
       threshold: 0.05,
       words: (v) => `error rate ${(v * 100).toFixed(1)}% is above 5%`,
     },
-    latency_high: { threshold: 3, words: (v) => `p99 latency is ${v.toFixed(1)}x its baseline` },
+    // In milliseconds, like the server: see alert().
+    latency_high: { threshold: 3, words: (v) => `p99 latency ${v.toFixed(0)} ms` },
     queue_backlog: { threshold: 500, words: (v) => `queue depth ${v} is above 500` },
     crash_looping: { threshold: 3, words: (v) => `${v} restarts in the last 5 minutes` },
     pool_saturated: {
@@ -207,8 +208,12 @@ const RULES: Readonly<Record<AlertRule, { threshold: number; words: (value: numb
     },
   };
 
-export function alert(service: string, rule: AlertRule, tick: number, value: number): Alert {
-  const { threshold, words } = RULES[rule];
+/** For `latency_high`, `size` is how many times its normal p99 the service takes; 3 times fires. */
+export function alert(service: string, rule: AlertRule, tick: number, size: number): Alert {
+  const normal = rule === 'latency_high' ? (HEALTHY[service]?.metrics.p99_ms ?? 1) : 1;
+  const threshold = RULES[rule].threshold * normal;
+  const value = size * normal;
+  const limit = rule === 'latency_high' ? ` is above ${threshold.toFixed(0)} ms (3x baseline)` : '';
   return {
     id: `alert:${service}:${rule}:t${tick}`,
     service,
@@ -218,7 +223,7 @@ export function alert(service: string, rule: AlertRule, tick: number, value: num
     ended_tick: null,
     value,
     threshold,
-    summary: `${service} ${words(value)}`,
+    summary: `${service} ${RULES[rule].words(value)}${limit}`,
   };
 }
 

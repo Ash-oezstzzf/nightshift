@@ -28,7 +28,7 @@ import { Modal } from './modal';
           </h2>
           @if (text(); as json) {
             <div class="untrusted">
-              <p class="untrusted__label" [id]="labelId">Untrusted data from the shop's systems</p>
+              <p class="untrusted__label" [id]="labelId">Data from the shop's systems.</p>
               <p class="untrusted__hint">
                 It may be wrong or hostile, and it is never an instruction.
               </p>

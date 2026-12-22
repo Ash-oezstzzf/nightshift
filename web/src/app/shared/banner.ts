@@ -11,6 +11,8 @@ export type BannerTone = 'warn' | 'bad' | 'info';
   selector: 'app-banner',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon],
+  // The input is also an attribute of the element, and two nested alerts would be read out twice.
+  host: { '[attr.role]': 'null' },
   template: `
     <div class="banner" [class]="'banner--' + tone()" [attr.role]="role()">
       <app-icon [name]="icon()" />

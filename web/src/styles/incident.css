@@ -1,1 +1,668 @@
-/* Incident view: watch log, diagnosis, decision, recovery table, postmortem. Owned by the incident agent. */
+/* Incident view: head, watch log, diagnosis, decision, recovery check and postmortem. */
+
+/* Component elements that only wrap one block. */
+app-incident-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+app-watch-log,
+app-diagnosis-panel,
+app-recovery-panel,
+app-postmortem-panel {
+  display: block;
+  min-width: 0;
+}
+
+/* Has panels and dialogs, or nothing at all: it must leave no gap when it is empty. */
+app-decision-panel,
+app-incident-view app-confirm-dialog,
+app-incident-view app-evidence-dialog {
+  display: contents;
+}
+
+app-postmortem-panel:empty,
+app-incident-view app-evidence-list:empty {
+  display: none;
+}
+
+.soft,
+.entry__soft {
+  color: var(--color-ink-soft);
+}
+
+.part-title {
+  font-size: var(--text-md);
+}
+
+/* ---- Head ---- */
+
+.incident-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.incident-head__back {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+.incident-head__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--target-min);
+}
+
+.incident-head__elapsed {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+/* ---- The watch log ---- */
+
+.watch {
+  position: relative;
+}
+
+.watch__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  margin-block-end: var(--space-3);
+}
+
+.watch__head .panel__title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.watch__head .entry__soft {
+  font-size: var(--text-sm);
+}
+
+.log {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Narrow: time, number and title share the first line; the rest uses the full width below. */
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4);
+  border-block-start: var(--border) solid var(--color-line);
+  animation: settle var(--duration-settle) var(--ease-out);
+}
+
+.entry:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+/* The one movement of the design: a new entry settles in. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.entry__time {
+  min-width: 3.25rem;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: 1.75rem;
+}
+
+.entry__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-ink-soft);
+}
+
+.entry__marker--step {
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: 50%;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.entry__marker--ok {
+  color: var(--status-ok);
+}
+
+.entry__marker--warn {
+  color: var(--status-warn);
+}
+
+.entry__marker--bad {
+  color: var(--status-bad);
+}
+
+.entry__marker--active {
+  color: var(--color-accent);
+}
+
+/* Takes its title onto the first line and the rest onto lines of their own. */
+.entry__body {
+  display: contents;
+}
+
+.entry__body > * {
+  grid-column: 1 / -1;
+}
+
+.entry__body > .entry__title,
+.entry > p.entry__body {
+  display: block;
+  grid-column: 3;
+}
+
+.entry__title {
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 1.75rem;
+}
+
+.entry__args {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  max-width: none;
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+  line-height: var(--leading-data);
+}
+
+.entry__soft {
+  font-size: var(--text-sm);
+}
+
+.entry__result {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.entry__result > p:first-child {
+  font-weight: var(--weight-medium);
+}
+
+.entry__flag,
+.entry__mark {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.entry__flag {
+  padding: var(--space-3);
+  border: var(--border) solid var(--status-warn);
+  border-radius: var(--radius-control);
+}
+
+/* A pill with a sentence in it: the icon stays beside the first line. */
+.entry__flag .pill,
+.entry__mark .pill {
+  align-items: start;
+}
+
+.entry__alerts {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.entry__alerts > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.entry__decide {
+  justify-self: start;
+}
+
+.entry__activity {
+  color: var(--color-ink-soft);
+}
+
+.entry__body > .entry__activity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* As tall as an entry with one line, so that the swap between text and nothing moves little. */
+.pulse {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.log--still .pulse {
+  animation: none;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Reduced motion: neither the settling nor the pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .entry,
+  .pulse {
+    animation: none;
+  }
+}
+
+/* Reaches up over the last lines, so that being close to the end counts as being there. */
+.watch__end {
+  height: var(--space-7);
+  margin-block-start: calc(-1 * var(--space-7));
+  pointer-events: none;
+}
+
+/* No height of its own: it lies over the end of the log and moves nothing when it comes and goes. */
+.watch__jump {
+  position: sticky;
+  z-index: 1;
+  inset-block-end: var(--space-4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 0;
+}
+
+.watch__jump .button {
+  flex: none;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* Phones: the way to the decision floats too, because a row for it in the head would move the log. */
+.watch__jump--decide {
+  display: none;
+}
+
+@media (max-width: 479.98px) {
+  /* The longest tool name, search_past_incidents, on one line. */
+  .entry__title .mono {
+    font-size: var(--text-sm);
+  }
+
+  .incident-head__jump {
+    display: none;
+  }
+
+  .watch__jump--decide {
+    display: flex;
+  }
+}
+
+/* One column: the log grows above the decision. What is being read there stays where it is. */
+@media (max-width: 1279.98px) {
+  app-watch-log {
+    overflow-anchor: none;
+  }
+}
+
+/* ---- What a person typed, and what a system said ---- */
+
+.quote {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-line-strong);
+}
+
+.data-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-data);
+  font-size: var(--text-sm);
+  line-height: var(--leading-data);
+  list-style: none;
+}
+
+/* ---- The side column ---- */
+
+.incident-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Below 1280px the side follows the log, where a panel that only waits would be pushed around. */
+.incident-side__pending {
+  display: none;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.facts__row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.facts dt {
+  color: var(--color-ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.facts__main {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.facts--exact {
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-data);
+  font-size: var(--text-sm);
+}
+
+.agent-text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.agent-text__label {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+/* Icon and words, the icon beside the first line. */
+.verdict,
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.verdict .icon,
+.caution .icon {
+  margin-block-start: 0.15em;
+}
+
+.verdict--ok .icon {
+  color: var(--status-ok);
+}
+
+.verdict--bad .icon,
+td .verdict--bad {
+  color: var(--status-bad);
+}
+
+.verdict--unknown .icon {
+  color: var(--status-unknown);
+}
+
+.caution {
+  padding: var(--space-3);
+  border: var(--border) solid var(--status-warn);
+  border-radius: var(--radius-control);
+}
+
+.caution .icon {
+  color: var(--status-warn);
+}
+
+.decision__title {
+  scroll-margin-block: var(--space-5);
+}
+
+/* The hint and the buttons. Without this the page gets shorter on a decision, and jumps at its end. */
+.decision__state--held {
+  align-content: start;
+  min-height: 7rem;
+}
+
+.decision__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.decision__hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  max-width: none;
+}
+
+/* ---- Recovery check: a table, stacked on phones ---- */
+
+.recovery td {
+  white-space: nowrap;
+}
+
+.recovery th,
+.recovery td {
+  padding-inline: var(--space-1);
+}
+
+.recovery tr > :first-child {
+  padding-inline-start: var(--space-2);
+}
+
+.recovery__service {
+  display: block;
+  color: var(--color-ink-soft);
+  font-weight: var(--weight-regular);
+}
+
+.recovery .verdict {
+  gap: var(--space-1);
+}
+
+@media (max-width: 479.98px) {
+  .recovery thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .recovery,
+  .recovery tbody {
+    display: grid;
+  }
+
+  .recovery tr {
+    display: grid;
+    grid-template-areas:
+      'metric metric result'
+      'before after threshold';
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-block-end: var(--border) solid var(--color-line);
+  }
+
+  .recovery tr:first-child {
+    padding-block-start: 0;
+  }
+
+  .recovery tr:last-child {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
+
+  .recovery tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .recovery tr > :first-child {
+    grid-area: metric;
+    padding: 0;
+  }
+
+  .recovery tr > :last-child {
+    grid-area: result;
+  }
+
+  .recovery td[data-label]::before {
+    display: block;
+    color: var(--color-ink-soft);
+    content: attr(data-label);
+  }
+}
+
+/* ---- Postmortem ---- */
+
+.postmortem__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.postmortem__head .panel__title {
+  margin: 0;
+}
+
+.postmortem h4 {
+  margin-block-end: var(--space-1);
+  font-size: var(--text-md);
+}
+
+.timeline__item {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.timeline__time {
+  font-weight: var(--weight-medium);
+}
+
+.bullets {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* ---- Wider ---- */
+
+@media (min-width: 768px) {
+  /* The gutter of times, the markers, and the text beside them. */
+  .entry {
+    grid-template-columns: 4.25rem 1.75rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .entry__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .entry__body > *,
+  .entry__body > .entry__title,
+  .entry > p.entry__body {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  /* Back, title, status and time in one row, as in the design system's plan of this page. */
+  .incident-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .incident-head__title {
+    font-size: var(--text-3xl);
+  }
+
+  /* As wide as the widest status with its button, so the title never wraps anew while a run goes on. */
+  .incident-head__facts {
+    justify-content: flex-end;
+    min-width: 27.5rem;
+  }
+
+  .incident-head__opened {
+    grid-column: 2 / -1;
+  }
+
+  .incident-side__pending {
+    display: block;
+  }
+
+  .entry__decide {
+    display: none;
+  }
+
+  /* A running log scrolls in its box, so that the diagnosis and the decision stay in view beside it. */
+  app-watch-log:has(.watch__entries--boxed) {
+    position: sticky;
+    inset-block-start: var(--space-4);
+  }
+
+  .watch__entries--boxed {
+    max-height: max(20rem, 100dvh - 18rem);
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    border-block-start: var(--border) solid var(--color-line);
+    overflow-y: auto;
+  }
+
+  .watch__entries--boxed .entry:first-child {
+    border-block-start: 0;
+  }
+
+  .watch__entries--boxed:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+
+  .page:has(app-replay-bar) .watch__entries--boxed {
+    max-height: max(20rem, 100dvh - 25rem);
+  }
+}

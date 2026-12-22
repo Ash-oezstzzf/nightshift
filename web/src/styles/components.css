@@ -471,8 +471,9 @@ textarea.input {
   appearance: none;
 }
 
+/* Flex, not block: as a block the bar sat half its height above its track. */
 .meter__bar::-webkit-meter-inner-element {
-  display: block;
+  display: flex;
   height: 100%;
 }
 

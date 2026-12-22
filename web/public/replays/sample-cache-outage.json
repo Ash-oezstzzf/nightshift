@@ -1362,9 +1362,9 @@
     "severity": "warning",
     "started_tick": 125,
     "ended_tick": null,
-    "value": 4.2,
-    "threshold": 3,
-    "summary": "catalog p99 latency is 4.2x its baseline"
+    "value": 436.8,
+    "threshold": 312,
+    "summary": "catalog p99 latency 437 ms is above 312 ms (3x baseline)"
    },
    {
     "id": "alert:search:latency_high:t125",
@@ -1373,9 +1373,9 @@
     "severity": "warning",
     "started_tick": 125,
     "ended_tick": null,
-    "value": 5.1,
-    "threshold": 3,
-    "summary": "search p99 latency is 5.1x its baseline"
+    "value": 663,
+    "threshold": 390,
+    "summary": "search p99 latency 663 ms is above 390 ms (3x baseline)"
    },
    {
     "id": "alert:cart:latency_high:t126",
@@ -1384,9 +1384,9 @@
     "severity": "warning",
     "started_tick": 126,
     "ended_tick": null,
-    "value": 6.4,
-    "threshold": 3,
-    "summary": "cart p99 latency is 6.4x its baseline"
+    "value": 403.20000000000005,
+    "threshold": 189,
+    "summary": "cart p99 latency 403 ms is above 189 ms (3x baseline)"
    }
   ],
   "flags": {
@@ -2782,9 +2782,9 @@
        "severity": "warning",
        "started_tick": 125,
        "ended_tick": null,
-       "value": 4.2,
-       "threshold": 3,
-       "summary": "catalog p99 latency is 4.2x its baseline"
+       "value": 436.8,
+       "threshold": 312,
+       "summary": "catalog p99 latency 437 ms is above 312 ms (3x baseline)"
       },
       {
        "id": "alert:search:latency_high:t125",
@@ -2793,9 +2793,9 @@
        "severity": "warning",
        "started_tick": 125,
        "ended_tick": null,
-       "value": 5.1,
-       "threshold": 3,
-       "summary": "search p99 latency is 5.1x its baseline"
+       "value": 663,
+       "threshold": 390,
+       "summary": "search p99 latency 663 ms is above 390 ms (3x baseline)"
       },
       {
        "id": "alert:cart:latency_high:t126",
@@ -2804,9 +2804,9 @@
        "severity": "warning",
        "started_tick": 126,
        "ended_tick": null,
-       "value": 6.4,
-       "threshold": 3,
-       "summary": "cart p99 latency is 6.4x its baseline"
+       "value": 403.20000000000005,
+       "threshold": 189,
+       "summary": "cart p99 latency 403 ms is above 189 ms (3x baseline)"
       }
      ],
      "note": null
@@ -2844,7 +2844,7 @@
      "alert:redis:error_rate_high:t124",
      "alert:search:latency_high:t125"
     ],
-    "result_preview": "{\"tool\":\"get_alerts\",\"as_of_tick\":132,\"items\":[{\"id\":\"alert:redis:error_rate_high:t124\",\"service\":\"redis\",\"rule\":\"error_rate_high\",\"severity\":\"critical\",\"started_tick\":124,\"ended_tick\":null,\"value\":0.99,\"threshold\":0.05,\"summary\":\"redis error rate 99.0% is above 5%\"},{\"id\":\"alert:catalog:latency_high:t125\",\"service\":\"catalog\",\"rule\":\"latency_high\",\"severity\":\"warning\",\"started_tick\":125,\"ended_tick\":null,\"value\":4.2,\"threshold\":3,\"summary\":\"catalog p99 latency is 4.2x its baseline\"},{\"id\":\"alert:search:latency_high:t125\",\"service\":\"search\",\"rule\":\"latency_high\",\"severity\":\"warning\",\"started_ti",
+    "result_preview": "{\"tool\":\"get_alerts\",\"as_of_tick\":132,\"items\":[{\"id\":\"alert:redis:error_rate_high:t124\",\"service\":\"redis\",\"rule\":\"error_rate_high\",\"severity\":\"critical\",\"started_tick\":124,\"ended_tick\":null,\"value\":0.99,\"threshold\":0.05,\"summary\":\"redis error rate 99.0% is above 5%\"},{\"id\":\"alert:catalog:latency_high:t125\",\"service\":\"catalog\",\"rule\":\"latency_high\",\"severity\":\"warning\",\"started_tick\":125,\"ended_tick\":null,\"value\":436.8,\"threshold\":312,\"summary\":\"catalog p99 latency 437 ms is above 312 ms (3x baseline)\"},{\"id\":\"alert:search:latency_high:t125\",\"service\":\"search\",\"rule\":\"latency_high\",\"severity\":\"",
     "result": {
      "tool": "get_alerts",
      "as_of_tick": 132,
@@ -2867,9 +2867,9 @@
        "severity": "warning",
        "started_tick": 125,
        "ended_tick": null,
-       "value": 4.2,
-       "threshold": 3,
-       "summary": "catalog p99 latency is 4.2x its baseline"
+       "value": 436.8,
+       "threshold": 312,
+       "summary": "catalog p99 latency 437 ms is above 312 ms (3x baseline)"
       },
       {
        "id": "alert:search:latency_high:t125",
@@ -2878,9 +2878,9 @@
        "severity": "warning",
        "started_tick": 125,
        "ended_tick": null,
-       "value": 5.1,
-       "threshold": 3,
-       "summary": "search p99 latency is 5.1x its baseline"
+       "value": 663,
+       "threshold": 390,
+       "summary": "search p99 latency 663 ms is above 390 ms (3x baseline)"
       },
       {
        "id": "alert:cart:latency_high:t126",
@@ -2889,9 +2889,9 @@
        "severity": "warning",
        "started_tick": 126,
        "ended_tick": null,
-       "value": 6.4,
-       "threshold": 3,
-       "summary": "cart p99 latency is 6.4x its baseline"
+       "value": 403.20000000000005,
+       "threshold": 189,
+       "summary": "cart p99 latency 403 ms is above 189 ms (3x baseline)"
       }
      ],
      "truncated": false,
@@ -4266,7 +4266,7 @@
      {
       "tick": 125,
       "clock": "10:05",
-      "event": "Alert: catalog p99 latency is 4.2x its baseline",
+      "event": "Alert: catalog p99 latency 437 ms is above 312 ms (3x baseline)",
       "evidence": [
        "alert:catalog:latency_high:t125"
       ]
@@ -4274,7 +4274,7 @@
      {
       "tick": 125,
       "clock": "10:05",
-      "event": "Alert: search p99 latency is 5.1x its baseline",
+      "event": "Alert: search p99 latency 663 ms is above 390 ms (3x baseline)",
       "evidence": [
        "alert:search:latency_high:t125"
       ]
@@ -4282,7 +4282,7 @@
      {
       "tick": 126,
       "clock": "10:06",
-      "event": "Alert: cart p99 latency is 6.4x its baseline",
+      "event": "Alert: cart p99 latency 403 ms is above 189 ms (3x baseline)",
       "evidence": [
        "alert:cart:latency_high:t126"
       ]
@@ -4332,7 +4332,7 @@
       ]
      }
     ],
-    "markdown": "# A cache outage slowed four services\n\nRedis stopped accepting connections and its callers fell back to the database.\n\n## Timeline\n\n- 10:04 Alert: redis error rate 99.0% is above 5%\n- 10:05 Alert: catalog p99 latency is 4.2x its baseline\n- 10:05 Alert: search p99 latency is 5.1x its baseline\n- 10:06 Alert: cart p99 latency is 6.4x its baseline\n- 10:12 Investigation started\n- 10:12 Diagnosis: redis cache outage\n- 10:12 Approved by replay-recorder: restart_service on redis\n- 10:12 Restarted redis\n- 10:22 Recovery check passed\n\n## Impact\n\nProduct, search and cart pages were four to six times slower for 12 minutes.\n\n## Root cause\n\nRedis refused connections. No change explains why it stopped.\n\n## Fix\n\nRedis was restarted.\n\n## Follow-ups\n\n- Find out why redis stopped accepting connections."
+    "markdown": "# A cache outage slowed four services\n\nRedis stopped accepting connections and its callers fell back to the database.\n\n## Timeline\n\n- 10:04 Alert: redis error rate 99.0% is above 5%\n- 10:05 Alert: catalog p99 latency 437 ms is above 312 ms (3x baseline)\n- 10:05 Alert: search p99 latency 663 ms is above 390 ms (3x baseline)\n- 10:06 Alert: cart p99 latency 403 ms is above 189 ms (3x baseline)\n- 10:12 Investigation started\n- 10:12 Diagnosis: redis cache outage\n- 10:12 Approved by replay-recorder: restart_service on redis\n- 10:12 Restarted redis\n- 10:22 Recovery check passed\n\n## Impact\n\nProduct, search and cart pages were four to six times slower for 12 minutes.\n\n## Root cause\n\nRedis refused connections. No change explains why it stopped.\n\n## Fix\n\nRedis was restarted.\n\n## Follow-ups\n\n- Find out why redis stopped accepting connections."
    }
   },
   {
@@ -4364,9 +4364,9 @@
    "severity": "warning",
    "started_tick": 125,
    "ended_tick": null,
-   "value": 4.2,
-   "threshold": 3,
-   "summary": "catalog p99 latency is 4.2x its baseline"
+   "value": 436.8,
+   "threshold": 312,
+   "summary": "catalog p99 latency 437 ms is above 312 ms (3x baseline)"
   },
   "alert:search:latency_high:t125": {
    "id": "alert:search:latency_high:t125",
@@ -4375,9 +4375,9 @@
    "severity": "warning",
    "started_tick": 125,
    "ended_tick": null,
-   "value": 5.1,
-   "threshold": 3,
-   "summary": "search p99 latency is 5.1x its baseline"
+   "value": 663,
+   "threshold": 390,
+   "summary": "search p99 latency 663 ms is above 390 ms (3x baseline)"
   },
   "alert:cart:latency_high:t126": {
    "id": "alert:cart:latency_high:t126",
@@ -4386,9 +4386,9 @@
    "severity": "warning",
    "started_tick": 126,
    "ended_tick": null,
-   "value": 6.4,
-   "threshold": 3,
-   "summary": "cart p99 latency is 6.4x its baseline"
+   "value": 403.20000000000005,
+   "threshold": 189,
+   "summary": "cart p99 latency 403 ms is above 189 ms (3x baseline)"
   },
   "metric:catalog:p99_ms:t103-132": {
    "id": "metric:catalog:p99_ms:t103-132",
