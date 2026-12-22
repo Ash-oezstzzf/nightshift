@@ -1,0 +1,277 @@
+{
+  "data": {
+    "train": 795,
+    "dev": 198,
+    "test": 398
+  },
+  "critical": {
+    "train": 529,
+    "test": 235
+  },
+  "training": {
+    "minutes": 13.1,
+    "epochs": [
+      {
+        "epoch": 1,
+        "loss": 0.8329,
+        "dev": 0.9621
+      },
+      {
+        "epoch": 2,
+        "loss": 0.2051,
+        "dev": 0.9697
+      },
+      {
+        "epoch": 3,
+        "loss": 0.1491,
+        "dev": 0.9798
+      },
+      {
+        "epoch": 4,
+        "loss": 0.1208,
+        "dev": 0.9773
+      }
+    ],
+    "device": "cpu",
+    "python": "3.14.7",
+    "ms_per_alert": 88.2
+  },
+  "results": {
+    "most common type, rule severity": {
+      "dev": {
+        "n": 198,
+        "type": {
+          "accuracy": 0.126,
+          "interval_95": [
+            0.087,
+            0.18
+          ],
+          "macro_f1": 0.028
+        },
+        "severity": {
+          "accuracy": 0.768,
+          "interval_95": [
+            0.704,
+            0.821
+          ],
+          "macro_f1": 0.696
+        }
+      },
+      "test, same wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.126,
+          "interval_95": [
+            0.097,
+            0.162
+          ],
+          "macro_f1": 0.028
+        },
+        "severity": {
+          "accuracy": 0.736,
+          "interval_95": [
+            0.691,
+            0.777
+          ],
+          "macro_f1": 0.681
+        }
+      },
+      "test, other wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.126,
+          "interval_95": [
+            0.097,
+            0.162
+          ],
+          "macro_f1": 0.028
+        },
+        "severity": {
+          "accuracy": 0.736,
+          "interval_95": [
+            0.691,
+            0.777
+          ],
+          "macro_f1": 0.681
+        }
+      }
+    },
+    "word counts, logistic regression": {
+      "dev": {
+        "n": 198,
+        "type": {
+          "accuracy": 0.99,
+          "interval_95": [
+            0.964,
+            0.997
+          ],
+          "macro_f1": 0.99
+        },
+        "severity": {
+          "accuracy": 0.944,
+          "interval_95": [
+            0.903,
+            0.969
+          ],
+          "macro_f1": 0.936
+        }
+      },
+      "test, same wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.935,
+          "interval_95": [
+            0.906,
+            0.955
+          ],
+          "macro_f1": 0.936
+        },
+        "severity": {
+          "accuracy": 0.957,
+          "interval_95": [
+            0.933,
+            0.973
+          ],
+          "macro_f1": 0.955
+        }
+      },
+      "test, other wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.611,
+          "interval_95": [
+            0.562,
+            0.657
+          ],
+          "macro_f1": 0.551
+        },
+        "severity": {
+          "accuracy": 0.91,
+          "interval_95": [
+            0.877,
+            0.934
+          ],
+          "macro_f1": 0.902
+        }
+      }
+    },
+    "base model without tuning": {
+      "dev": {
+        "n": 198,
+        "type": {
+          "accuracy": 0.985,
+          "interval_95": [
+            0.956,
+            0.995
+          ],
+          "macro_f1": 0.985
+        },
+        "severity": {
+          "accuracy": 0.949,
+          "interval_95": [
+            0.91,
+            0.972
+          ],
+          "macro_f1": 0.942
+        }
+      },
+      "test, same wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.799,
+          "interval_95": [
+            0.757,
+            0.835
+          ],
+          "macro_f1": 0.775
+        },
+        "severity": {
+          "accuracy": 0.932,
+          "interval_95": [
+            0.903,
+            0.953
+          ],
+          "macro_f1": 0.929
+        }
+      },
+      "test, other wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.724,
+          "interval_95": [
+            0.678,
+            0.765
+          ],
+          "macro_f1": 0.697
+        },
+        "severity": {
+          "accuracy": 0.95,
+          "interval_95": [
+            0.924,
+            0.967
+          ],
+          "macro_f1": 0.947
+        }
+      }
+    },
+    "base model fine-tuned with LoRA": {
+      "dev": {
+        "n": 198,
+        "type": {
+          "accuracy": 0.995,
+          "interval_95": [
+            0.972,
+            0.999
+          ],
+          "macro_f1": 0.995
+        },
+        "severity": {
+          "accuracy": 0.965,
+          "interval_95": [
+            0.929,
+            0.983
+          ],
+          "macro_f1": 0.96
+        }
+      },
+      "test, same wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.935,
+          "interval_95": [
+            0.906,
+            0.955
+          ],
+          "macro_f1": 0.934
+        },
+        "severity": {
+          "accuracy": 0.945,
+          "interval_95": [
+            0.918,
+            0.963
+          ],
+          "macro_f1": 0.943
+        }
+      },
+      "test, other wording": {
+        "n": 398,
+        "type": {
+          "accuracy": 0.716,
+          "interval_95": [
+            0.67,
+            0.758
+          ],
+          "macro_f1": 0.672
+        },
+        "severity": {
+          "accuracy": 0.869,
+          "interval_95": [
+            0.833,
+            0.899
+          ],
+          "macro_f1": 0.867
+        }
+      }
+    }
+  }
+}
