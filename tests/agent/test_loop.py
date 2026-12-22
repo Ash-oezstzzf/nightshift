@@ -8,11 +8,15 @@ import ast
 import asyncio
 import dataclasses
 import json
+import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mcp.server.mcpserver import MCPServer
 
+from nightshift.agent.graph import GraphInvestigator
 from nightshift.agent.llm import FakeChat, ModelError
 from nightshift.agent.loop import Investigator, metric_reading, model_view, ollama_tools, wrap_result
 from nightshift.agent.mcp_client import MCPToolClient
@@ -41,6 +45,20 @@ from tests.agent.conftest import (
 )
 
 AGENT_DIR = Path(__file__).resolve().parents[2] / "src" / "nightshift" / "agent"
+
+
+@pytest.fixture(autouse=True, params=["loop", "graph"])
+def both_versions(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test here runs against the plain loop and the graph, which must behave the same."""
+    if request.param == "graph":
+        monkeypatch.setattr(sys.modules[__name__], "Investigator", PlainGraph)
+
+
+class PlainGraph(GraphInvestigator):
+    """The graph without its second look."""
+
+    def __init__(self, model: Any, tools: Any, settings: Settings | None = None, on_event: Any = None, **kw: Any):
+        super().__init__(model, tools, replace(settings or Settings(), second_look=False), on_event, **kw)
 
 
 async def run(

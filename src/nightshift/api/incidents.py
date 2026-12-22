@@ -38,7 +38,7 @@ import anyio.to_thread
 from mcp.server.mcpserver import MCPServer
 
 from nightshift.agent.executor import ExecutionRefused, Executor
-from nightshift.agent.loop import Investigator
+from nightshift.agent.loop import investigator_class
 from nightshift.agent.mcp_client import MCPToolClient
 from nightshift.agent.postmortem import write_postmortem
 from nightshift.agent.verify import check_recovery
@@ -424,7 +424,7 @@ class IncidentManager:
         try:
             try:
                 async with MCPToolClient(self.mcp_server, settings=self.settings) as tools:
-                    investigator = Investigator(
+                    investigator = investigator_class(self.settings)(
                         self.model,
                         tools,
                         self.settings,

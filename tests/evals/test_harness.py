@@ -96,7 +96,7 @@ async def test_known_versions_reach_the_checker(monkeypatch: pytest.MonkeyPatch,
             seen.update(kwargs)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(harness, "Investigator", Spy)
+    monkeypatch.setattr(harness, "investigator_class", lambda settings: Spy)
     s = by_id["s01-checkout-errors"]
     await evaluate_agent(s, scripted_agent([s], "perfect"), Settings())
     assert seen["known_versions"]["checkout"] == {"v2.3.0", "v2.3.1"}

@@ -5,9 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from nightshift.tools.args import MAX_QUERY_CHARS
-
 MAX_PATTERNS = 3
+MAX_QUERY_CHARS = 200  # the longest query the search tools accept
 
 
 def recall_query(alerts: Sequence[dict[str, Any]], patterns: Sequence[dict[str, Any]]) -> str:

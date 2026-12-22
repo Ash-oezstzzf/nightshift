@@ -245,7 +245,7 @@ def _new_report(
             "num_predict_answer",
             "request_timeout_s",
         ),
-        *("max_tool_calls", "max_steps", "max_total_tokens", "max_wall_s", "runbook_search"),
+        *("max_tool_calls", "max_steps", "max_total_tokens", "max_wall_s", "runbook_search", "agent", "second_look"),
     )
     return rep.EvalReport(
         run_id=_run_id(started, settings, args),

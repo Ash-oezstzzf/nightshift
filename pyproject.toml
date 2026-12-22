@@ -22,6 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 # Meaning-based search. On Linux the default torch wheel brings NVIDIA's closed libraries; use the CPU
 # wheels instead: pip install --index-url https://download.pytorch.org/whl/cpu torch
+graph = ["langgraph>=1.3"]
 search = ["sentence-transformers>=6.3", "qdrant-client>=1.21"]
 dev = [
   "pytest>=9",
@@ -34,6 +35,7 @@ dev = [
   "cyclonedx-bom>=9",
   "pip-tools>=7.7",
   "qdrant-client>=1.21",
+  "langgraph>=1.3",
 ]
 
 [tool.setuptools.packages.find]

@@ -145,6 +145,16 @@ def diagnosis_request() -> str:
     )
 
 
+def second_look_request(service: str) -> str:
+    """The graph's check step: the first diagnosis blamed a service whose logs nobody had read."""
+    return (
+        f"Your diagnosis blamed {service}, but its logs had not been read. They are above now, with similar past "
+        "incidents. Compare them with your diagnosis: do the log lines name the same cause? A past incident with "
+        "the same symptoms can have a different cause, so trust this incident's own logs and metrics first. "
+        "Then give your final diagnosis in the same format, changed or not."
+    )
+
+
 def retry_request(errors: list[str], valid_ids: list[str]) -> str:
     """Step 6: one corrective retry with the errors and up to 60 valid IDs."""
     shown = valid_ids[:MAX_RETRY_IDS]
@@ -163,6 +173,7 @@ __all__ = [
     "escape_angle",
     "progress_note",
     "retry_request",
+    "second_look_request",
     "system_prompt",
     "user_message",
 ]

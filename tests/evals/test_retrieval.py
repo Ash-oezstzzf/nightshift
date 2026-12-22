@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from evals.retrieval.queries import alert_queries
 from evals.retrieval.run import questions, recall_at, reciprocal_rank, unique
-from nightshift.agent.recall import recall_query
+from nightshift.agent.recall import MAX_QUERY_CHARS, recall_query
 from nightshift.config import Settings
 from nightshift.sim.scenarios import list_scenarios
-from nightshift.tools.args import MAX_QUERY_CHARS
+from nightshift.tools import args
 from nightshift.tools.knowledge import load_past_incidents, load_runbooks
 
 
@@ -33,6 +33,7 @@ def test_query_from_alerts_and_error_lines() -> None:
     patterns = [{"level": "INFO", "template": "hello"}, {"level": "ERROR", "template": "pool full"}]
     assert recall_query(alerts, patterns) == "cart latency high. pool full"
     assert recall_query([], []) == ""
+    assert MAX_QUERY_CHARS == args.MAX_QUERY_CHARS
     assert len(recall_query([], [{"level": "ERROR", "template": "x" * 999}])) == MAX_QUERY_CHARS
 
 

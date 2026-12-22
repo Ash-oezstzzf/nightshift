@@ -4,10 +4,14 @@ tokens or time ends with status error and no diagnosis call."""
 from __future__ import annotations
 
 import asyncio
+import sys
+from dataclasses import replace
 from typing import Any
 
+import pytest
 from mcp.server.mcpserver import MCPServer
 
+from nightshift.agent.graph import GraphInvestigator
 from nightshift.agent.llm import FakeChat
 from nightshift.agent.loop import Investigator
 from nightshift.agent.mcp_client import MCPToolClient
@@ -24,6 +28,20 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+@pytest.fixture(autouse=True, params=["loop", "graph"])
+def both_versions(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test here runs against the plain loop and the graph, which must behave the same."""
+    if request.param == "graph":
+        monkeypatch.setattr(sys.modules[__name__], "Investigator", PlainGraph)
+
+
+class PlainGraph(GraphInvestigator):
+    """The graph without its second look."""
+
+    def __init__(self, model: Any, tools: Any, settings: Settings | None = None, on_event: Any = None, **kw: Any):
+        super().__init__(model, tools, replace(settings or Settings(), second_look=False), on_event, **kw)
 
 
 async def investigate(server: MCPServer, model: Any, context: AlertContext, settings: Settings, **kw: Any) -> Any:

@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from nightshift.agent import Investigator, MCPToolClient
+from nightshift.agent import MCPToolClient, investigator_class
 from nightshift.config import Settings
 from nightshift.contracts import (
     READ_ONLY_TOOLS,
@@ -70,7 +70,7 @@ async def run_agent(
         registry = registry_factory(sim) if registry_factory else ToolRegistry(sim, settings=settings)
         server = build_mcp_server(lambda: registry)
         async with MCPToolClient(server, settings=settings) as tools:
-            investigator = Investigator(model, tools, settings, known_versions=sim.known_versions())
+            investigator = investigator_class(settings)(model, tools, settings, known_versions=sim.known_versions())
             return await investigator.investigate(context)
     except Exception as exc:  # noqa: BLE001 - one broken run must not end the eval; it is scored as an error
         log.error("eval investigation failed", extra={"error_type": type(exc).__name__})

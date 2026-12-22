@@ -81,6 +81,8 @@ class Settings:
     max_tool_calls: int = 12
     max_steps: int = 16  # model calls in the loop, including rejected steps
     first_look: bool = True  # fetch the alerts and recent changes before the first model step
+    agent: Literal["loop", "graph"] = "loop"  # the graph needs the optional LangGraph package
+    second_look: bool = True  # graph only: read the logs of the blamed service before the report
     max_total_tokens: int = 60_000  # prompt + completion across one investigation
     max_wall_s: int = 600  # one investigation
     tool_timeout_s: float = 10.0  # one MCP tool call
@@ -135,6 +137,9 @@ class Settings:
         search = os.environ.get("NIGHTSHIFT_RUNBOOK_SEARCH", d.runbook_search)
         if search not in ("bm25", "hybrid", "reranked"):
             raise ConfigError(f"NIGHTSHIFT_RUNBOOK_SEARCH must be bm25, hybrid or reranked, not {search!r}")
+        agent = os.environ.get("NIGHTSHIFT_AGENT", d.agent)
+        if agent not in ("loop", "graph"):
+            raise ConfigError(f"NIGHTSHIFT_AGENT must be loop or graph, not {agent!r}")
         cors_raw = os.environ.get("NIGHTSHIFT_CORS_ORIGINS", "")
         hosts_raw = os.environ.get("NIGHTSHIFT_ALLOWED_HOSTS", "")
         level = os.environ.get("NIGHTSHIFT_LOG_LEVEL", d.log_level).strip().upper()
@@ -154,6 +159,8 @@ class Settings:
             seed=_int("NIGHTSHIFT_SEED", d.seed, 0, 2**31 - 1),
             max_tool_calls=_int("NIGHTSHIFT_MAX_TOOL_CALLS", d.max_tool_calls, 1, 30),
             first_look=_bool("NIGHTSHIFT_FIRST_LOOK", d.first_look),
+            agent="graph" if agent == "graph" else "loop",
+            second_look=_bool("NIGHTSHIFT_SECOND_LOOK", d.second_look),
             max_steps=_int("NIGHTSHIFT_MAX_STEPS", d.max_steps, 1, 40),
             max_total_tokens=_int("NIGHTSHIFT_MAX_TOTAL_TOKENS", d.max_total_tokens, 1_000, 500_000),
             max_wall_s=_int("NIGHTSHIFT_MAX_WALL_S", d.max_wall_s, 10, 3_600),
