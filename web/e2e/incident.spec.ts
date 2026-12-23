@@ -37,6 +37,8 @@ test('from a fault to the postmortem', async ({ app, page, mock }) => {
   await expect(status(page)).toHaveText('Investigating');
   await expect(page.locator('.entry__marker--step')).toHaveCount(6);
   await expect(status(page)).toHaveText('Waiting for approval');
+  // News is gathered for a moment. Approving sooner would replace this message before it is read out.
+  await expect.poll(heard).toContain('Waiting for approval.');
 
   // One decision, with everything it needs beside it.
   await button(page, 'Approve rollback').click();
@@ -58,7 +60,6 @@ test('from a fault to the postmortem', async ({ app, page, mock }) => {
   // Which steps are read one by one depends on how many arrive together.
   expect(said).toMatch(/Step \d: /);
   expect(said).toContain('Diagnosis: checkout, Bad deploy.');
-  expect(said).toContain('Waiting for approval.');
   expect(said).toContain('Resolved.');
 
   await page.getByRole('link', { name: 'Shop' }).click();
