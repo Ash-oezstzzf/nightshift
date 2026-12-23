@@ -105,12 +105,17 @@ def test_only_nightshift_reaches_the_model_server() -> None:
     assert on_model_network == {"nightshift", "ollama"}
 
 
+PAGES_DEPLOY = ("pages.yml", "deploy")
+
+
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_workflows_pin_actions_and_only_read(path: Path) -> None:
     workflow = _yaml(path)
     assert workflow["permissions"] == {"contents": "read"}
     for name, job in workflow["jobs"].items():
-        assert "permissions" not in job, name
+        # Only the job that publishes the demo gets more, and only what GitHub Pages needs.
+        extra = {"pages": "write", "id-token": "write"} if (path.name, name) == PAGES_DEPLOY else None
+        assert job.get("permissions") == extra, name
         for step in job["steps"]:
             if "uses" in step:
                 assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]

@@ -1,8 +1,8 @@
 name: Tests
 
 # Python tests (simulator, tools, MCP parity, agent loop with a fake model, API, scorer) and the web
-# app's unit, end-to-end and accessibility tests. No model is needed: the weekly eval job
-# (eval.yml) runs the real model. Security scans are in security.yml.
+# app's unit, end-to-end and accessibility tests. No model is needed: eval.yml runs the
+# real model, on demand. Security scans are in security.yml.
 on:
   push:
     branches: [main]

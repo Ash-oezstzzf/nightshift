@@ -1,10 +1,9 @@
 name: Eval
 
-# Runs the real model on the held-out scenarios. Free runners have no GPU, so this is slow: it runs
-# weekly and on demand, never on pull requests (ci.yml tests the harness and scorer with a fake model).
+# Runs the real model on the held-out scenarios. Free runners have no GPU, so this is slow: it runs only
+# on demand, never on pull requests (ci.yml tests the harness and scorer with a fake model).
 on:
-  # Manual only while the repository is private: one run can take over 5 hours on a CPU-only runner, and
-  # private repositories have a limited free allowance. To run it weekly, add back:
+  # Manual only: one run can take over 5 hours on a CPU-only runner. To run it weekly, add:
   #   schedule:
   #     - cron: '17 3 * * 0' # Sunday 03:17 UTC
   workflow_dispatch:

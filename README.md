@@ -4,6 +4,9 @@ An on-call agent for a simulated online shop. When an alert fires, a small langu
 computer investigates with read-only tools and proposes one fix. A person approves or rejects it. Code then
 checks whether the shop recovered, and a postmortem is written.
 
+**[Watch recorded investigations](https://ash-oezstzzf.github.io/nightshift/)** in the browser: real runs of the
+model, including one it got wrong and one false alarm. No account or installation needed.
+
 ![An investigation of failing checkouts, waiting for approval](docs/screenshots/incident-awaiting-1280-dark.png)
 
 This is a personal portfolio project. The shop, its people and its incidents are made up, and nobody uses
