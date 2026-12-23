@@ -132,5 +132,7 @@ experiment in `evals/triage/`. The numbers are in [evals/results](evals/results/
 ## What has not been proved
 
 The Dockerfile and `compose.yaml` were written on a machine without Docker. The same file layout, with a
-separate virtual environment, was started and tested there; the image itself has not been built. The
-container job in `.github/workflows/security.yml` builds, scans and starts it.
+separate virtual environment, was started and tested there. The container job in
+`.github/workflows/security.yml` builds the image, scans it, starts it without a model, checks that it runs
+without root, and stops it. It only validates `compose.yaml`: starting Nightshift together with the Ollama
+container has never been tried.

@@ -3,18 +3,17 @@
 Checked on 23 December 2026 against the official ASVS 5.0.0 English text
 (<https://github.com/OWASP/ASVS/tree/v5.0.0/5.0>). Requirement texts are short paraphrases; the official text decides.
 
-**Result: not every Level 1 and Level 2 requirement is met.** The open points are listed below. The table was updated
+**Result: no requirement is open, but 17 are accepted risks instead of met**, 6 of them at Level 1. The table was updated
 after the review findings were fixed. A status of `met` means the named line was read or the named test exists and passed in this review.
 `QA-xx` findings are in [review-backend.md](review-backend.md), `R-xx` accepted risks in
 [threat-model.md](threat-model.md). The rows about `web/` were checked on 23 December 2026, after it was built.
-The two rows still `not met` wait for the first run of the container job. Line numbers are those of the
-reviewed code and move when it changes.
+Line numbers are those of the reviewed code and move when it changes.
 
 | Level | met | not met | accepted risk | not applicable | total |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 44 | 0 | 6 | 20 | 70 |
-| 2 | 90 | 2 | 11 | 80 | 183 |
-| 1 and 2 | 134 | 2 | 17 | 100 | 253 |
+| 2 | 92 | 0 | 11 | 80 | 183 |
+| 1 and 2 | 136 | 0 | 17 | 100 | 253 |
 
 ## V1 Encoding and sanitization
 
@@ -277,12 +276,12 @@ reviewed code and move when it changes.
 | --- | --- | --- | --- | --- |
 | 13.1.1 | 2 | Document all communication | met | Trust boundaries and data flows in the threat model |
 | 13.2.1 | 2 | Authenticate calls between components | accepted risk | R-08: Ollama has no TLS or login and must stay on localhost or a private network |
-| 13.2.2 | 2 | Least-privilege service accounts | not met | No deployment files or operations runbook yet (QA-21) |
+| 13.2.2 | 2 | Least-privilege service accounts | met | The container runs as user 10001 without capabilities, on a read-only file system, and can write only to its data folder: `Dockerfile`, `compose.yaml`; checked by the container job in `security.yml` (passed on `aa6cc97`) |
 | 13.2.3 | 2 | No default service credentials | met | `tests/security/test_context.py::test_c03_no_users_by_default` |
 | 13.2.4 | 2 | Allow-list of outside systems | met | One configured address: `src/nightshift/config.py:67` |
 | 13.2.5 | 2 | Server may contact or load from listed places only | met | As 13.2.4; files come from fixed folders: `tests/api/test_web.py::test_t11_no_path_traversal` |
 | 13.3.1 | 2 | Manage secrets outside code and builds | met | Only hashes are stored: `tests/security/test_users.py::test_c01_add_persists_only_the_hash`; secret scan: `.github/workflows/security.yml:54` |
-| 13.3.2 | 2 | Least-privilege access to secrets | not met | File permissions are advice in `SECURITY.md`, not set up anywhere (QA-21) |
+| 13.3.2 | 2 | Least-privilege access to secrets | met | The data folder belongs to that user with mode 0700 (`Dockerfile`), and the files are made with mode 0600 (`src/nightshift/security/_fileio.py:103`, `audit.py:171`). They hold hashes, never passwords or keys |
 | 13.4.1 | 1 | No source control metadata served | met | Hidden files are refused: `tests/api/test_web.py::test_safe_relative` |
 | 13.4.2 | 2 | Debug off in production | met | `tests/test_config.py::test_production_refuses_unsafe_options` |
 | 13.4.3 | 2 | No directory listings | met | `/sub/` over a socket gave the app page, no listing; `src/nightshift/api/web.py:69` |

@@ -5,8 +5,8 @@ shop, and nobody uses it in production.
 
 **What was tested.** On 23 December 2026 every `admin` command here, the start and stop of the API, the checks
 with `curl` and `cmp`, and the failure cases in section 6 (except a stuck investigation) were run on Windows
-against a copy laid out like the container image. **Docker was not available, so no `docker` command has been
-run.** No reverse proxy was tested either: its headers were sent by hand. Commands marked "not run" have not
+against a copy laid out like the container image. **Docker was not available there, so no `docker` command
+on this page has been run.** CI builds, starts and stops the image on every push, but not through compose. No reverse proxy was tested either: its headers were sent by hand. Commands marked "not run" have not
 been tried.
 
 The admin command is written once, as `admin`. Read it as:

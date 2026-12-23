@@ -90,7 +90,8 @@ scenario and choose **Investigate**.
 No model? The **Replays** page plays real recorded investigations, one false alarm included, and needs neither
 Ollama nor an account.
 
-For Docker, `compose.yaml` starts Nightshift and Ollama together: see the
+For Docker, `compose.yaml` describes Nightshift and Ollama together. CI tests the Nightshift image, but the two
+containers have not been run together yet. See the
 [operations runbook](docs/operations/runbook.md).
 
 ## Use the tools from another MCP client
@@ -133,7 +134,7 @@ Clients with a settings file usually need the address `http://127.0.0.1:8000/mcp
 
 ## Security
 
-Built against OWASP ASVS 5.0 level 2: 134 requirements met, 2 not met, 17 recorded as accepted risks, 100
+Built against OWASP ASVS 5.0 level 2: 136 requirements met, 17 not met but recorded as accepted risks, 100
 not applicable. This is a self-assessment, not an outside audit.
 
 - [Threat model](docs/security/threat-model.md), [ASVS checklist](docs/security/asvs-checklist.md) and
