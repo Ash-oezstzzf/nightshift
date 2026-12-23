@@ -707,8 +707,8 @@ each relevant requirement to code and tests, or to a written "not applicable" or
 11. **Headers.** CSP (section 12; API responses get `default-src 'none'; base-uri 'none'; frame-ancestors 'none'`),
     `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` denying
     sensors, camera, microphone, geolocation and payment, `Cross-Origin-Opener-Policy: same-origin`,
-    `Cross-Origin-Resource-Policy: same-origin`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on
-    API responses, HSTS when `Settings.hsts`. No `Server` header.
+    `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: same-origin`,
+    `X-Frame-Options: DENY`, `Cache-Control: no-store` on API responses and errors, HSTS when `Settings.hsts`. No `Server` header.
 12. **Errors and logs.** Generic error envelopes. Structured JSON logs with request IDs and redaction of
     passwords, tokens, cookies, keys and CSRF values. Exceptions are logged as type, message and
     location, never as a full traceback (unless `NIGHTSHIFT_DEBUG=1` in development). Log fields are

@@ -199,7 +199,7 @@ could hide a real error message from the investigation, and the approver sees th
 | C-12 | Strict input validation: pydantic strict mode, `extra="forbid"`, bounded strings and numbers, ID patterns, JSON only, 16 KiB body limit | be-api, be-security | api/, security/middleware.py |
 | C-13 | Locked-down CORS (none by default, exact origins), OpenAPI off in production, safe configuration defaults that refuse unsafe options | lead, be-api | config.py, api/ |
 | C-14 | Output encoding: the UI renders model and tool text by interpolation only; postmortem Markdown sanitised on the server | ui team, be-agent | web/, agent/postmortem.py |
-| C-15 | Security headers: strict CSP, frame-ancestors none, nosniff, no-referrer, Permissions-Policy, COOP, CORP, `X-Frame-Options`, no-store on the API, HSTS behind TLS | be-security | security/middleware.py |
+| C-15 | Security headers: strict CSP, frame-ancestors none, nosniff, no-referrer, Permissions-Policy, COOP, COEP, CORP, `X-Frame-Options`, no-store on the API and on errors, HSTS behind TLS | be-security | security/middleware.py |
 | C-16 | Generic error envelope for every exception, with a request ID and no internals | be-security | security/errors.py |
 | C-17 | Structured JSON logs with request IDs, redaction of secrets and length caps | be-security | security/logging.py |
 | C-18 | Host header allow-list on the API and the MCP mount | be-security, be-api | security/middleware.py, api/ |

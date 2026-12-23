@@ -17,6 +17,7 @@ FIXED = {
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
     "cross-origin-opener-policy": "same-origin",
+    "cross-origin-embedder-policy": "require-corp",
     "cross-origin-resource-policy": "same-origin",
     "x-frame-options": "DENY",
 }
@@ -37,7 +38,7 @@ async def test_c15_html_gets_html_csp(client: httpx.AsyncClient) -> None:
     assert r.headers["content-security-policy"] == HTML_CSP
     assert "frame-ancestors 'none'" in HTML_CSP and "script-src 'self'" in HTML_CSP
     assert_fixed_headers(r)
-    assert "cache-control" not in r.headers  # only the API is no-store
+    assert "cache-control" not in r.headers  # only the API and errors are no-store
     assert "strict-transport-security" not in r.headers
 
 

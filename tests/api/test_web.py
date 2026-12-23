@@ -99,6 +99,7 @@ async def test_spa_fallback_for_client_routes(web: Api) -> None:
         assert r.headers["content-security-policy"] == HTML_CSP
     missing = await client.get("/missing-file.js")
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "not_found"
+    assert missing.headers["cache-control"] == "no-store"  # the file may exist after the next deploy
 
 
 async def test_never_fallback_for_api_or_mcp(web: Api) -> None:

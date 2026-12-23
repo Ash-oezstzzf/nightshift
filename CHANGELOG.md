@@ -37,3 +37,4 @@ The first version. Nothing has been released yet.
   headers. Production settings are the default, and unsafe ones stop the start.
 - Temporary passwords that must be replaced at the first sign-in.
 - A hash-chained audit log that is written before anything changes.
+- Pages are isolated from other origins (COOP, COEP, CORP), and errors are never cached.
