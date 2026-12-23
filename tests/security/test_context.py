@@ -104,6 +104,17 @@ def test_c10_unwritable_audit_log_stops_dev_startup(tmp_path: Path) -> None:
     blocker = tmp_path / "blocker"
     blocker.write_text("x", encoding="utf-8")
     settings = make_settings(tmp_path, env="development", dev_users=True, audit_log=blocker / "audit.jsonl")
+    # Linux already refuses to read a path below a file; Windows calls it missing and refuses the write.
+    with pytest.raises(SecurityStartupError, match="the audit log cannot be (read|written)"):
+        build_security(settings, stderr=io.StringIO())
+
+
+def test_c10_failed_first_audit_entry_stops_dev_startup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise AuditError("x")
+
+    monkeypatch.setattr(AuditLog, "append", broken)
+    settings = make_settings(tmp_path, env="development", dev_users=True)
     with pytest.raises(SecurityStartupError, match="cannot be written"):
         build_security(settings, stderr=io.StringIO())
 

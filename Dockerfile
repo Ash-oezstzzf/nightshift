@@ -36,6 +36,11 @@ ENV PATH=/opt/venv/bin:$PATH \
     NIGHTSHIFT_MCP_KEYS_FILE=/var/lib/nightshift/mcp-keys.json \
     NIGHTSHIFT_AUDIT_LOG=/var/lib/nightshift/audit.jsonl
 
+# The base image's own pip is not needed at run time, and the libraries bundled inside it age with the
+# base image (scanners report them), so the shipped image has no installer at all.
+RUN python -m pip uninstall --yes --quiet --root-user-action=ignore pip \
+ && rm -rf /usr/local/lib/python3.14/ensurepip
+
 # The only folder the application user can write to. A new named volume copies this owner and mode.
 RUN groupadd --gid 10001 nightshift \
  && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nightshift \

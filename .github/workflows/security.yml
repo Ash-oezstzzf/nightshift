@@ -129,6 +129,7 @@ jobs:
         run: |
           [ "$(docker exec nightshift id -u)" = 10001 ]
           [ -z "$(docker exec nightshift find /app /opt/venv -writable -not -type l)" ]
+          if docker exec nightshift /usr/local/bin/python -c 'import pip'; then exit 1; fi
           docker exec nightshift python -m nightshift.security audit verify
           curl -fsS http://127.0.0.1:8000/api/v1/ready
           curl -fsS --output /dev/null http://127.0.0.1:8000/
