@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { EvidenceList } from '../../shared/evidence-list';
 import { Icon, type IconName } from '../../shared/icon';
 import type { StepEntry } from './log-entries';
-import { argumentList, readings, resultSummary, stepMeta } from './words';
+import { argumentList, readings, reasonText, resultSummary, stepMeta } from './words';
 
 interface Mark {
   icon: IconName;
@@ -27,7 +27,7 @@ interface Mark {
         No tool chosen
       }
     </h3>
-    @if (step().reason; as reason) {
+    @if (reason(); as reason) {
       <p class="wrap">{{ reason }}</p>
     }
     @if (args().length > 0) {
@@ -91,6 +91,7 @@ export class LogStep {
   protected readonly isAnswer = computed(
     () => this.step().record?.kind === 'final' || this.step().tool === 'final_answer',
   );
+  protected readonly reason = computed(() => reasonText(this.step().reason));
   protected readonly args = computed(() => argumentList(this.step().arguments));
   protected readonly injected = computed(
     () => this.step().record?.flags.includes('possible_injection') ?? false,

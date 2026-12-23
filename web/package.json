@@ -8,7 +8,6 @@
     "build:pages": "ng build --configuration production,pages && node scripts/pages-404.mjs",
     "watch": "ng build --watch --configuration development",
     "mock": "node scripts/mock-api.mjs",
-    "replays:sample": "node scripts/build-sample-replays.mjs",
     "test": "ng test",
     "test:ci": "ng test --watch=false --coverage",
     "e2e": "npm run build && npm run build:pages && npm run e2e:types && playwright test",

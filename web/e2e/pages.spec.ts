@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { SAMPLE_REPLAYS } from '../src/testing/fixtures';
 import { expectAccessible, expectCleanLayout } from './support/checks';
 import { expect, loaded, test as base } from './support/test';
 import { button } from './support/views';
@@ -28,8 +29,8 @@ test('plays a run from the list to its end, and waits for the person', async ({ 
   await loaded(page);
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Live' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Checkout errors after a deploy' }).click();
-  await expect(page.getByText('It is not a recorded model run.')).toBeVisible();
+  await page.getByRole('link', { name: 'Checkout is failing orders' }).click();
+  await expect(page.getByText('Recorded run: qwen3:4b')).toBeVisible();
   await expect(page.getByText('Playing.')).toBeVisible();
 
   await button(page, 'Pause').click();
@@ -72,7 +73,7 @@ test('hostile text in a recording stays text', async ({ page, gate }) => {
   const hostile = '<img src="x" onerror="window.ran = true"><script>window.ran = true</script>';
   const texts = ['title', 'summary', 'reason', 'message', 'impact', 'root_cause', 'fix', 'event'];
   await page.route('**/replays/sample-checkout-deploy.json', async (route) => {
-    const file: unknown = await (await route.fetch()).json();
+    const file: unknown = SAMPLE_REPLAYS.find((r) => r.id === 'sample-checkout-deploy');
     const poison = (value: unknown, key = ''): unknown => {
       if (typeof value === 'string') return texts.includes(key) ? `${hostile} ${value}` : value;
       if (Array.isArray(value)) return value.map((item) => poison(item, key));

@@ -2,7 +2,7 @@ import type { ReplayFile, ReplayIndexEntry } from '../../app/core/api-types';
 import { INJECTION, MANY_STEPS, NO_INCIDENT, RESOLVED } from './incidents';
 import { replayOf } from './script';
 
-/** The sample recordings in public/replays, written by `npm run replays:sample`. */
+/** Sample runs made by hand, for tests only. public/replays holds recordings of the real model. */
 export const SAMPLE_REPLAYS: readonly ReplayFile[] = [
   replayOf(RESOLVED, 'sample-checkout-deploy'),
   replayOf(INJECTION, 'sample-payment-injection'),

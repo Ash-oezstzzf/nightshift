@@ -111,6 +111,12 @@ as user 10001, and only `/var/lib/nightshift` is writable.
 **The model server has no way out.** In `compose.yaml` Ollama sits on an internal network without
 published ports, because it has no authentication. A separate one-time container downloads the model.
 
+**Extras only where they measurably help.** Search by meaning (Qdrant, an embedding model and a reranker), a
+LangGraph version of the loop, and a fine-tuned alert classifier were built and measured. None was clearly better
+than the simple version, so keyword search and the plain loop ship, and the container image has none of these
+packages. `NIGHTSHIFT_RUNBOOK_SEARCH` and `NIGHTSHIFT_AGENT` switch the first two on; the classifier is only an
+experiment in `evals/triage/`. The numbers are in [evals/results](evals/results/README.md).
+
 ## Left out on purpose
 
 - **Real integrations.** No cloud, ticket or chat systems. A real shop would need a write path with its

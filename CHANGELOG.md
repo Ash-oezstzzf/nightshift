@@ -20,6 +20,9 @@ The first version. Nothing has been released yet.
 - Optional search by meaning over runbooks and past incidents: a Qdrant index in memory, an open embedding
   model and an open reranker, compared with keyword search on labelled queries.
 - An optional LangGraph version of the investigation that reads the logs of the blamed service before it reports.
+- An experiment: a small model fine-tuned with LoRA to sort alerts by type and severity, compared with word
+  counts and with the same model without fine-tuning.
+- Measured results for all 55 scenarios, score floors for the eval, and replays recorded with the real model.
 - An API with an event stream, and an Angular web app with Live and Replay modes.
 - 55 scenarios with a held-out split, a scorer and two baselines without a model.
 - A Dockerfile, `compose.yaml` with a local model server, and `.env.example`.

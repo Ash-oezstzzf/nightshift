@@ -124,3 +124,13 @@ export function refusalText(problem: ApiProblem, role: Role | null): string {
       : '';
   return `${what} ${action}${id}`;
 }
+
+/** The most characters the model may write in a reason (STEP_SCHEMA on the server). It stops there. */
+const REASON_LIMIT = 240;
+
+/** A reason, with an ellipsis when the model ran into the limit in the middle of a sentence. */
+export function reasonText(reason: string | null | undefined): string {
+  if (!reason) return '';
+  const cut = reason.length >= REASON_LIMIT && !/[.!?]$/.test(reason.trimEnd());
+  return cut ? `${reason.replace(/[\s(,;:]+$/, '')}...` : reason;
+}

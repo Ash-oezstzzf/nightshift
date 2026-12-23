@@ -646,9 +646,9 @@ table, and every miss with what went wrong. `evals/floors.json` holds score floo
 the first real run. Thinking on versus off is measured on a fixed subset (tag `think_subset`, about 8
 scenarios) with `--think on`, and reported next to the same subset with thinking off.
 
-`.github/workflows/eval.yml`: weekly (and on demand) on a free Ubuntu runner: install Python
+`.github/workflows/eval.yml`: on demand only (it takes hours of runner time) on an Ubuntu runner: install Python
 deps, install Ollama, pull `qwen3:4b`, run the held-out eval with `--check-floors`, publish the Markdown
-to the job summary and upload the results. Pin actions by full commit SHA like the user's other repos;
+to the job summary and upload the results. Pin actions by full commit SHA;
 `permissions: contents: read`.
 
 ## 14. Tests

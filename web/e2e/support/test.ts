@@ -1,5 +1,6 @@
 import { type BrowserContext, type Page, expect, test as base } from '@playwright/test';
 import type { Role } from '../../src/app/core/api-types';
+import { SAMPLE_REPLAYS } from '../../src/testing/fixtures';
 import type { TestServer } from './servers.mjs';
 
 /** The mock's own test password (scripts/mock-api.mjs). */
@@ -149,6 +150,12 @@ export async function loaded(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** Serves the hand-made sample runs, so that the views under test do not depend on the recorded ones. */
+async function serveSamples(context: BrowserContext): Promise<void> {
+  for (const replay of SAMPLE_REPLAYS)
+    await context.route(`**/replays/${replay.id}.json`, (route) => route.fulfill({ json: replay }));
+}
+
 export const test = base.extend<
   { mock: Mock; gate: Gate; app: App },
   { mockServer: TestServer; pagesServer: TestServer }
@@ -183,6 +190,7 @@ export const test = base.extend<
       const gate = new Gate();
       await gate.watch(context);
       await watchShifts(context);
+      await serveSamples(context);
       await use(gate);
       gate.check();
     },

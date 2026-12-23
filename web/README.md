@@ -17,7 +17,6 @@ and `../SPEC.md` sections 10 to 12 are the API, replay and security contracts.
 | `npm run e2e:real`                     | Builds the app and runs a short test against the real server, without a model                   |
 | `npm run screenshots`                  | Every view and state at 360, 768, 1280 and 1920 px in both themes, into `screenshots/`          |
 | `npm run lint`, `npm run format:check` | ESLint and Prettier                                                                             |
-| `npm run replays:sample`               | Writes the sample recordings in `public/replays` from the fixtures                              |
 
 `npm run mock` needs a build first. Its states, sign-in names and settings are described at the top of
 `scripts/mock-api.mjs`; one of its users, `nia`, has a temporary password.

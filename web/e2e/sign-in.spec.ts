@@ -83,5 +83,5 @@ test('leads to the recorded runs without an account', async ({ page }) => {
   await page.getByRole('link', { name: 'Watch a recorded run' }).click();
   await expect(page).toHaveURL('/replays');
   await loaded(page);
-  await expect(page.locator('.run')).toHaveCount(4);
+  await expect(page.locator('.run').first()).toBeVisible();
 });

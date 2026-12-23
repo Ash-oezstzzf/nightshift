@@ -1,6 +1,14 @@
 import { RESOLVED, recordOf } from '../../../testing/fixtures';
 import type { ProposedFix, StepRecord } from '../../core/api-types';
-import { argumentList, fixSentence, readings, resultSummary, stepMeta, stepNames } from './words';
+import {
+  argumentList,
+  fixSentence,
+  readings,
+  reasonText,
+  resultSummary,
+  stepMeta,
+  stepNames,
+} from './words';
 
 const step = recordOf(RESOLVED).investigation!.steps[1]!;
 const withResult = (extra: object, tool = 'search_logs'): StepRecord => ({
@@ -33,6 +41,13 @@ describe('incident words', () => {
       'query="a b"',
       'limit=5',
     ]);
+  });
+
+  it('shows where the model ran out of room for its reason', () => {
+    expect(reasonText('Standard first look')).toBe('Standard first look');
+    expect(reasonText('')).toBe('');
+    expect(reasonText(`${'a'.repeat(239)}.`)).toBe(`${'a'.repeat(239)}.`);
+    expect(reasonText(`${'a'.repeat(238)} (`)).toBe(`${'a'.repeat(238)}...`);
   });
 
   it('leaves out what was not measured', () => {

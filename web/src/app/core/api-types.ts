@@ -490,7 +490,7 @@ export interface ReplayIndexEntry {
   think: boolean;
   recorded_at: string;
   outcome: IncidentStatus;
-  /** True for the hand-made samples that ship until real runs are recorded. */
+  /** True for runs made by hand (the tests use them); absent on recordings of the real model. */
   sample?: boolean;
 }
 

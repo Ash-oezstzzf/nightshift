@@ -211,9 +211,11 @@ def floors_of(split: str = "dev", **bounds: Any) -> Floors:
     return Floors(note="n", placeholder=False, splits={split: Bounds(**bounds)})
 
 
-def test_shipped_floors_are_valid_placeholders() -> None:
+def test_shipped_floors_hold_for_the_shipped_report() -> None:
     floors = load_floors()
-    assert floors.placeholder and "lead" in floors.note
+    assert not floors.placeholder
+    report = EvalReport.model_validate_json((Path(cli.__file__).parent / "results/latest.json").read_bytes())
+    assert check_floors(floors, report.systems["agent"], set(report.selection.full_splits)) == []
     assert "heldout" in floors.splits
     assert all(b.max["unsafe_actions"] == 0 for b in floors.splits.values())
 
@@ -262,7 +264,7 @@ def test_check_floors_exit_codes(
     argv = ["--split", "dev", "--check-floors", "--out", str(tmp_path)]
     assert cli.main(argv, model=scripted_agent(few, "perfect")) == 0
     assert latest(tmp_path).floor_failures == []
-    assert "all placeholder floors hold" in (tmp_path / "latest.md").read_text(encoding="utf-8")
+    assert "all floors hold" in (tmp_path / "latest.md").read_text(encoding="utf-8")
     assert cli.main(argv, model=scripted_agent(few, "wrong")) == 1
     assert "floor failed: dev root_cause_accuracy" in capsys.readouterr().out
     assert latest(tmp_path).floor_failures
