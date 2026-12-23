@@ -3,13 +3,13 @@
 Written by `scripts/security/scan.py` (run it with `scan.ps1` or `scan.sh`). Do not edit it by hand:
 assessments belong in the change that fixes a finding, or in the threat model's accepted risks.
 
-Run on 2026-12-22 20:48 UTC, on win32, at commit `0471b7b` with 127 new or changed files that were not committed yet.
+Run on 2026-12-23 01:06 UTC, on win32, at commit `04f9c2a` with 0 new or changed files that were not committed yet.
 
 | Scan | Version | Result | Findings | Exit status | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| Bandit | 1.9.4 | FINDINGS | 1 | 1 | 18 |
-| pip-audit | 2.10.1 | PASS | 0 | 0 | 31 |
-| npm audit | 11.20.0 | PASS | 0 | 0 | 3 |
+| Bandit | 1.9.4 | PASS | 0 | 0 | 2 |
+| pip-audit | 2.10.1 | PASS | 0 | 0 | 13 |
+| npm audit | 11.20.0 | PASS | 0 | 0 | 2 |
 | gitleaks, history | 8.30.1 | PASS | 0 | 0 | 1 |
 | gitleaks, uncommitted files | 8.30.1 | PASS | 0 | 0 | 1 |
 | OSV-Scanner | 2.8.0 | PASS | 0 | 0 | 2 |
@@ -26,7 +26,7 @@ Not part of this run: container images (Docker, in `security.yml`) and OWASP ZAP
 python -m bandit -q -c pyproject.toml -f json -r src evals scripts
 ```
 
-- B105 low: Possible hardcoded password: 'Choose your own password first.' (src/nightshift/security/errors.py:37)
+Nothing found.
 
 ## pip-audit
 

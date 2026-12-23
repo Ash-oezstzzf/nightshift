@@ -1,8 +1,8 @@
 # OWASP ZAP baseline
 
-Run on 23 December 2026 with ZAP 2.17.1 and Java 17 through `scripts/security/zap.ps1`, against a Nightshift
+Last run on 23 December 2026 with ZAP 2.17.1 through `scripts/security/zap.ps1`, against a Nightshift
 started by that script on 127.0.0.1: development mode, no users, no model, and a build of the web app from the
-same day. The working tree had uncommitted changes on top of commit `c1a1629`.
+same day, at the commit named "Add measured results, real replays, the README and the readiness review".
 
 **Result: 0 high, 0 medium, 0 low and 2 informational alert types. Neither needs a change.**
 
@@ -16,7 +16,7 @@ Both are set to IGNORE, with a reason, in `.github/zap-baseline.conf`, so the CI
 ## What ran
 
 - ZAP requested the 19 operations of `docs/api/openapi.json`, then crawled from `/` (34 addresses in the first
-  of two runs on that day; both gave the same alerts). It reads the answers with its passive rules: headers,
+  of three runs on that day; all gave the same alerts). It reads the answers with its passive rules: headers,
   cookies, caching, leaks in text, known-vulnerable scripts. The packaged baseline scan works the same way.
 - The API answered 401 on every route that needs a session, 422 to the invalid sign-in, and 404 elsewhere.
 
