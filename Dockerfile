@@ -13,14 +13,14 @@ RUN ./node_modules/.bin/ng build
 # 2. Python dependencies ---------------------------------------------------------------------------
 # --require-hashes refuses any file that is not in the lock, --only-binary never runs a setup script.
 # The environment is made without pip, so the shipped one has no installer.
-FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS deps
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS deps
 COPY requirements/runtime.txt /build/runtime.txt
 RUN python -m venv --without-pip /opt/venv \
  && python -m pip --python /opt/venv/bin/python install --no-cache-dir --disable-pip-version-check \
       --require-hashes --only-binary :all: -r /build/runtime.txt
 
 # 3. Runtime ---------------------------------------------------------------------------------------
-FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS runtime
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
 
 # config.py finds runbooks/, data/, scenarios/ and web/dist from its own location (two folders above
 # the package), so the image keeps the repository layout under /app and imports the package from
